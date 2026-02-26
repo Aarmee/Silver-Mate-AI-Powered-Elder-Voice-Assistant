@@ -1,0 +1,49 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager
+
+from database import engine, Base
+from routers import auth, elders, reminders, adherence, journal, reports
+from config import settings
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Create all tables on startup
+    Base.metadata.create_all(bind=engine)
+    yield
+
+
+app = FastAPI(
+    title="Silver-Mate API",
+    description="Elder Voice Assistant Backend",
+    version="1.0.0",
+    lifespan=lifespan
+)
+
+# ── CORS ────────────────────────────────────────────────────────────────────
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.ALLOWED_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# ── ROUTERS ──────────────────────────────────────────────────────────────────
+app.include_router(auth.router,       prefix="/api/auth",       tags=["Auth"])
+app.include_router(elders.router,     prefix="/api/elders",     tags=["Elders"])
+app.include_router(reminders.router,  prefix="/api/reminders",  tags=["Reminders"])
+app.include_router(adherence.router,  prefix="/api/adherence",  tags=["Adherence"])
+app.include_router(journal.router,    prefix="/api/journal",    tags=["Journal"])
+app.include_router(reports.router,    prefix="/api/reports",    tags=["Reports"])
+
+
+@app.get("/")
+def root():
+    return {"status": "Silver-Mate API is running 🟣", "version": "1.0.0"}
+
+
+@app.get("/health")
+def health():
+    return {"status": "healthy"}
