@@ -13,10 +13,14 @@ class Settings(BaseSettings):
 
     # ── CORS ──────────────────────────────────────────────────────────────────
     ALLOWED_ORIGINS: List[str] = [
-        "http://localhost:3000",   # React dev server
-        "http://localhost:5173",   # Vite dev server (alternative)
-        "http://10.0.2.2:3000",    # Android emulator → localhost
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "http://10.0.2.2:3000",
     ]
+
+    # ── AI API Keys ───────────────────────────────────────────────────────────
+    GEMINI_API_KEY: str = ""
+    GROQ_API_KEY: str = ""
 
     # ── App ───────────────────────────────────────────────────────────────────
     APP_NAME: str = "Silver-Mate"

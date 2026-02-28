@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 from database import get_db
 from security import get_current_user
+from ai_service import generate_report_narrative
 import models
 import schemas
 
@@ -12,12 +13,12 @@ router = APIRouter()
 
 
 def generate_weekly_report(elder_id: int, db: Session) -> models.WeeklyReport:
-    """Core logic: compute weekly stats and save report."""
+    """Core logic: compute weekly stats and generate AI narrative."""
     now = datetime.now(timezone.utc)
     week_end = now
     week_start = now - timedelta(days=7)
 
-    # Adherence stats
+    # ── Adherence stats ───────────────────────────────────────────────────────
     logs = db.query(models.AdherenceLog).filter(
         models.AdherenceLog.elder_id == elder_id,
         models.AdherenceLog.logged_at >= week_start
@@ -27,13 +28,13 @@ def generate_weekly_report(elder_id: int, db: Session) -> models.WeeklyReport:
     missed  = sum(1 for l in logs if l.status == "missed")
     percent = round((taken / total * 100), 1) if total > 0 else 0.0
 
-    # Journal/mood stats
+    # ── Journal/mood stats ────────────────────────────────────────────────────
     entries = db.query(models.JournalEntry).filter(
         models.JournalEntry.elder_id == elder_id,
         models.JournalEntry.recorded_at >= week_start
     ).all()
     avg_mood = None
-    dominant_mood = None
+    dominant_mood = "No data"
     if entries:
         scores = [e.mood_score for e in entries if e.mood_score is not None]
         avg_mood = round(sum(scores) / len(scores), 2) if scores else None
@@ -42,18 +43,19 @@ def generate_weekly_report(elder_id: int, db: Session) -> models.WeeklyReport:
             mood_counts[e.mood_label] = mood_counts.get(e.mood_label, 0) + 1
         dominant_mood = max(mood_counts, key=mood_counts.get)
 
-    # Build human-readable summary
+    # ── Get elder name for personalized Gemini narrative ─────────────────────
     elder = db.query(models.Elder).filter(models.Elder.id == elder_id).first()
-    summary_lines = [
-        f"Weekly Report for {elder.name}:",
-        f"• Medicine adherence: {percent}% ({taken}/{total} reminders taken)",
-        f"• Mood: {dominant_mood or 'No journal data'} (avg score: {avg_mood or 'N/A'})",
-        f"• Journal entries this week: {len(entries)}",
-    ]
-    if percent < 50:
-        summary_lines.append("⚠️ Low adherence this week — please check in with elder.")
-    elif percent >= 80:
-        summary_lines.append("✅ Great adherence this week!")
+
+    # ── Gemini generates warm narrative ──────────────────────────────────────
+    summary_text = generate_report_narrative(
+        elder_name=elder.name,
+        adherence_percent=percent,
+        taken=taken,
+        total=total,
+        dominant_mood=dominant_mood,
+        avg_mood_score=avg_mood or 0.0,
+        journal_count=len(entries)
+    )
 
     report = models.WeeklyReport(
         elder_id=elder_id,
@@ -65,7 +67,7 @@ def generate_weekly_report(elder_id: int, db: Session) -> models.WeeklyReport:
         adherence_percent=percent,
         avg_mood_score=avg_mood,
         dominant_mood=dominant_mood,
-        summary_text="\n".join(summary_lines)
+        summary_text=summary_text
     )
     db.add(report)
     db.commit()
@@ -101,7 +103,6 @@ def trigger_report(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    """Manually generate a new weekly report."""
     elder = db.query(models.Elder).filter(
         models.Elder.id == elder_id,
         models.Elder.caregiver_id == current_user.id
