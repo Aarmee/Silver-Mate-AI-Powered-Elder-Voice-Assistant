@@ -76,11 +76,28 @@ class _JournalScreenState extends State<JournalScreen>
 
   Future<void> _speakGreeting() async {
     await Future.delayed(const Duration(milliseconds: 600));
-    await TtsService.speak(
-      'Hello ${widget.elder.name}. How are you feeling today? '
-      'Press the microphone and share your thoughts.',
-      locale: widget.elder.ttsLocale,
-    );
+    final greeting = _getGreeting();
+    await TtsService.speak(greeting, locale: widget.elder.ttsLocale);
+  }
+
+  String _getGreeting() {
+    final name = widget.elder.name;
+    switch (widget.elder.language) {
+      case 'hi':
+        return 'नमस्ते $name। आज आप कैसा महसूस कर रहे हैं? माइक्रोफोन दबाएं और अपने विचार साझा करें।';
+      case 'mr':
+        return 'नमस्कार $name। आज तुम्हाला कसे वाटते? मायक्रोफोन दाबा आणि तुमचे विचार सामायिक करा।';
+      case 'gu':
+        return 'નમસ્તે $name। આજે તમે કેવું અનુભવો છો? માઇક્રોફોન દબાવો અને તમારા વિચારો શેર કરો।';
+      case 'ta':
+        return 'வணக்கம் $name। இன்று நீங்கள் எப்படி உணர்கிறீர்கள்? மைக்ரோஃபோனை அழுத்தி உங்கள் எண்ணங்களைப் பகிரவும்।';
+      case 'te':
+        return 'నమస్కారం $name। ఈరోజు మీరు ఎలా అనుభూతి చెందుతున్నారు? మైక్రోఫోన్ నొక్కండి మరియు మీ ఆలోచనలను పంచుకోండి।';
+      case 'bn':
+        return 'নমস্কার $name। আজ আপনি কেমন অনুভব করছেন? মাইক্রোফোন টিপুন এবং আপনার চিন্তা শেয়ার করুন।';
+      default:
+        return 'Hello $name. How are you feeling today? Press the microphone and share your thoughts.';
+    }
   }
 
   Future<void> _toggleListening() async {
@@ -122,7 +139,10 @@ class _JournalScreenState extends State<JournalScreen>
     
     try {
       final entry = await ApiService.saveJournal(
-          widget.elder.id, _spokenText.trim());
+          widget.elder.id,
+          _spokenText.trim(),
+          language: widget.elder.language,  // Pass elder's language
+      );
       
       print('✅ Journal saved!');
       print('   Mood: ${entry.moodLabel}');
@@ -154,15 +174,86 @@ class _JournalScreenState extends State<JournalScreen>
   }
 
   String _defaultReply(String mood) {
-    switch (mood) {
-      case 'happy':
-        return 'You seem happy today. That is wonderful! Keep smiling.';
-      case 'sad':
-        return 'I am sorry you are feeling sad. Your family loves you very much. Would you like me to call someone?';
-      case 'anxious':
-        return 'I understand you are feeling a little worried. Please take a deep breath. You are not alone.';
-      default:
-        return 'Thank you for sharing with me. Your message has been saved for your caregiver.';
+    final lang = widget.elder.language;
+    
+    if (lang == 'hi') {
+      switch (mood) {
+        case 'happy':
+          return 'आप आज खुश लग रहे हैं। यह बहुत अच्छा है! मुस्कुराते रहें।';
+        case 'sad':
+          return 'मुझे खेद है कि आप उदास महसूस कर रहे हैं। आपका परिवार आपसे बहुत प्यार करता है। क्या मैं किसी को फोन करूं?';
+        case 'anxious':
+          return 'मैं समझता हूं कि आप थोड़ा चिंतित महसूस कर रहे हैं। कृपया गहरी सांस लें। आप अकेले नहीं हैं।';
+        default:
+          return 'मेरे साथ साझा करने के लिए धन्यवाद। आपका संदेश आपके देखभालकर्ता के लिए सहेजा गया है।';
+      }
+    } else if (lang == 'mr') {
+      switch (mood) {
+        case 'happy':
+          return 'तुम्ही आज आनंदी दिसत आहात. हे खूप छान आहे! हसत राहा.';
+        case 'sad':
+          return 'मला माफ करा की तुम्ही दुःखी आहात. तुमचे कुटुंब तुमच्यावर खूप प्रेम करते. मी कोणाला फोन करू का?';
+        case 'anxious':
+          return 'मला समजते की तुम्ही थोडे चिंतित आहात. कृपया दीर्घ श्वास घ्या. तुम्ही एकटे नाही आहात.';
+        default:
+          return 'माझ्याशी शेअर केल्याबद्दल धन्यवाद. तुमचा संदेश तुमच्या काळजीवाहकासाठी जतन केला आहे.';
+      }
+    } else if (lang == 'ta') {
+      switch (mood) {
+        case 'happy':
+          return 'நீங்கள் இன்று மகிழ்ச்சியாக இருக்கிறீர்கள். இது அற்புதம்! சிரித்துக்கொண்டே இருங்கள்.';
+        case 'sad':
+          return 'நீங்கள் சோகமாக உணர்கிறீர்கள் என்று வருந்துகிறேன். உங்கள் குடும்பம் உங்களை மிகவும் நேசிக்கிறது. நான் யாரையாவது அழைக்கட்டுமா?';
+        case 'anxious':
+          return 'நீங்கள் கொஞ்சம் கவலையாக உணர்கிறீர்கள் என்று புரிகிறது. தயவுசெய்து ஆழமாக மூச்சு விடுங்கள். நீங்கள் தனியாக இல்லை.';
+        default:
+          return 'என்னுடன் பகிர்ந்ததற்கு நன்றி. உங்கள் செய்தி உங்கள் பராமரிப்பாளருக்காக சேமிக்கப்பட்டது.';
+      }
+    } else if (lang == 'te') {
+      switch (mood) {
+        case 'happy':
+          return 'మీరు ఈరోజు సంతోషంగా ఉన్నారు. ఇది అద్భుతం! నవ్వుతూ ఉండండి.';
+        case 'sad':
+          return 'మీరు బాధగా ఉన్నారని విన్నందుకు క్షమించండి. మీ కుటుంబం మిమ్మల్ని చాలా ప్రేమిస్తుంది. నేను ఎవరికైనా ఫోన్ చేయాలా?';
+        case 'anxious':
+          return 'మీరు కొంచెం ఆందోళనగా ఉన్నారని అర్థమవుతోంది. దయచేసి లోతైన శ్వాస తీసుకోండి. మీరు ఒంటరిగా లేరు.';
+        default:
+          return 'నాతో పంచుకున్నందుకు ధన్యవాదాలు. మీ సందేశం మీ సంరక్షకుడి కోసం సేవ్ చేయబడింది.';
+      }
+    } else if (lang == 'gu') {
+      switch (mood) {
+        case 'happy':
+          return 'તમે આજે ખુશ લાગો છો. આ અદ્ભુત છે! હસતા રહો.';
+        case 'sad':
+          return 'મને દુઃખ છે કે તમે ઉદાસ અનુભવો છો. તમારો પરિવાર તમને ખૂબ પ્રેમ કરે છે. શું હું કોઈને ફોન કરું?';
+        case 'anxious':
+          return 'હું સમજું છું કે તમે થોડા ચિંતિત અનુભવો છો. કૃપા કરીને ઊંડો શ્વાસ લો. તમે એકલા નથી.';
+        default:
+          return 'મારી સાથે શેર કરવા બદલ આભાર. તમારો સંદેશ તમારા સંભાળ રાખનાર માટે સાચવવામાં આવ્યો છે.';
+      }
+    } else if (lang == 'bn') {
+      switch (mood) {
+        case 'happy':
+          return 'আপনি আজ খুশি দেখাচ্ছেন। এটা দুর্দান্ত! হাসতে থাকুন।';
+        case 'sad':
+          return 'আমি দুঃখিত যে আপনি দুঃখিত বোধ করছেন। আপনার পরিবার আপনাকে খুব ভালোবাসে। আমি কি কাউকে ফোন করব?';
+        case 'anxious':
+          return 'আমি বুঝতে পারছি আপনি একটু চিন্তিত বোধ করছেন। দয়া করে গভীর শ্বাস নিন। আপনি একা নন।';
+        default:
+          return 'আমার সাথে শেয়ার করার জন্য ধন্যবাদ। আপনার বার্তা আপনার যত্নশীলের জন্য সংরক্ষিত হয়েছে।';
+      }
+    } else {
+      // English (default)
+      switch (mood) {
+        case 'happy':
+          return 'You seem happy today. That is wonderful! Keep smiling.';
+        case 'sad':
+          return 'I am sorry you are feeling sad. Your family loves you very much. Would you like me to call someone?';
+        case 'anxious':
+          return 'I understand you are feeling a little worried. Please take a deep breath. You are not alone.';
+        default:
+          return 'Thank you for sharing with me. Your message has been saved for your caregiver.';
+      }
     }
   }
 

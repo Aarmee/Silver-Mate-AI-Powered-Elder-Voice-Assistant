@@ -197,10 +197,11 @@ def _summary_template(text: str, mood_label: str) -> str:
     return f"{base} They said: \"{excerpt}\""
 
 
-def generate_journal_summary(text: str, mood_label: str, elder_name: str = "the elder") -> str:
+def generate_journal_summary(text: str, mood_label: str, elder_name: str = "the elder", language: str = "en") -> str:
     """
     Generate a warm, caring journal summary using Gemini.
     Falls back to template if Gemini unavailable.
+    Responds in the elder's language.
     """
     model = get_gemini()
 
@@ -208,21 +209,72 @@ def generate_journal_summary(text: str, mood_label: str, elder_name: str = "the 
         logger.info("Using template summary (Gemini not available)")
         return _summary_template(text, mood_label)
 
+    # Language mapping for Gemini
+    language_names = {
+        "en": "English",
+        "hi": "Hindi (हिंदी)",
+        "mr": "Marathi (मराठी)",
+        "gu": "Gujarati (ગુજરાતી)",
+        "ta": "Tamil (தமிழ்)",
+        "te": "Telugu (తెలుగు)",
+        "bn": "Bengali (বাংলা)"
+    }
+    lang_name = language_names.get(language, "English")
+
     try:
-        prompt = f"""You are a compassionate AI helping caregivers understand their elderly family member.
+        # Make the language instruction VERY strong for Gemini
+        if language == "hi":
+            prompt = f"""आप एक दयालु AI हैं जो देखभाल करने वालों को उनके बुजुर्ग परिवार के सदस्य को समझने में मदद करते हैं।
+
+बुजुर्ग का नाम: {elder_name}
+आज उनका मूड: {mood_label}
+उन्होंने क्या कहा: "{text}"
+
+महत्वपूर्ण: केवल हिंदी में जवाब दें। अंग्रेजी में बिल्कुल नहीं।
+
+देखभाल करने वाले के लिए हिंदी में 2 वाक्यों में एक गर्मजोशी भरा सारांश लिखें:
+- वाक्य 1: बुजुर्ग ने आज क्या व्यक्त किया या महसूस किया (विशिष्ट रहें)।
+- वाक्य 2: देखभाल करने वाले के लिए एक छोटा सा कार्रवाई योग्य सुझाव।
+कुल 60 शब्दों से कम रखें। गर्मजोशी भरा और मानवीय रहें, नैदानिक नहीं।
+
+याद रखें: आपकी पूरी प्रतिक्रिया हिंदी में होनी चाहिए। अंग्रेजी का एक भी शब्द नहीं।"""
+        elif language == "ta":
+            prompt = f"""நீங்கள் ஒரு இரக்கமுள்ள AI ஆவீர்கள், பராமரிப்பாளர்களுக்கு அவர்களின் வயதான குடும்ப உறுப்பினரைப் புரிந்துகொள்ள உதவுகிறீர்கள்.
+
+முதியவரின் பெயர்: {elder_name}
+இன்று அவர்களின் மனநிலை: {mood_label}
+அவர்கள் என்ன சொன்னார்கள்: "{text}"
+
+முக்கியம்: தமிழில் மட்டுமே பதிலளிக்கவும். ஆங்கிலத்தில் இல்லை.
+
+பராமரிப்பாளருக்கு தமிழில் 2 வாக்கியங்களில் அன்பான சுருக்கத்தை எழுதுங்கள்:
+- வாக்கியம் 1: முதியவர் இன்று என்ன வெளிப்படுத்தினார் அல்லது உணர்ந்தார் (குறிப்பிட்டதாக இருங்கள்).
+- வாக்கியம் 2: பராமரிப்பாளருக்கு ஒரு சிறிய செயல்படுத்தக்கூடிய பரிந்துரை.
+மொத்தம் 60 வார்த்தைகளுக்குள் வைத்திருங்கள். அன்பாகவும் மனிதாபிமானமாகவும் இருங்கள், மருத்துவமாக இல்லை.
+
+நினைவில் கொள்ளுங்கள்: உங்கள் முழு பதிலும் தமிழில் இருக்க வேண்டும். ஆங்கிலத்தில் ஒரு வார்த்தை கூட இல்லை."""
+        else:
+            # For other languages, use English prompt with strong instruction
+            prompt = f"""You are a compassionate AI helping caregivers understand their elderly family member.
 
 Elder's name: {elder_name}
 Their mood today: {mood_label}
 What they said: "{text}"
 
-Write a warm, caring summary for the caregiver in 2 sentences.
+CRITICAL INSTRUCTION: You MUST respond ONLY in {lang_name} language. DO NOT use English at all.
+
+Write a warm, caring summary in {lang_name} for the caregiver in 2 sentences.
 - Sentence 1: What the elder expressed or felt today (be specific).
 - Sentence 2: One small actionable suggestion for the caregiver.
-Keep total under 60 words. Be warm and human, not clinical."""
+Keep total under 60 words. Be warm and human, not clinical.
 
+REMEMBER: Your ENTIRE response must be in {lang_name}. Not a single word in English."""
+
+        logger.info(f"🤖 Calling Gemini with language: {lang_name} (code: {language})")
         response = model.generate_content(prompt)
         summary = response.text.strip()
-        logger.info(f"Gemini summary generated for {elder_name}")
+        logger.info(f"✅ Gemini summary generated for {elder_name} in {lang_name}")
+        logger.info(f"📄 Summary preview: {summary[:100]}...")
         return summary
 
     except Exception as e:

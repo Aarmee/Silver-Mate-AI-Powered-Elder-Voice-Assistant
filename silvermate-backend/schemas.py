@@ -162,6 +162,7 @@ class AdherenceStats(BaseModel):
 class JournalCreate(BaseModel):
     elder_id: int
     raw_text: str
+    language: str = "en"  # Elder's language for AI response
 
     @field_validator("raw_text")
     @classmethod

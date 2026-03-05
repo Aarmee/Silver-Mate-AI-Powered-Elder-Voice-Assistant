@@ -125,8 +125,12 @@ class ApiService {
       await _get('/api/adherence/stats/$elderId', token: token);
 
   // ── Journal ───────────────────────────────────────────────────────────────
-  static Future<JournalEntry> saveJournal(int elderId, String text) async {
-    final data = await _post('/api/journal/entry', {'elder_id': elderId, 'raw_text': text});
+  static Future<JournalEntry> saveJournal(int elderId, String text, {String language = 'en'}) async {
+    final data = await _post('/api/journal/entry', {
+      'elder_id': elderId,
+      'raw_text': text,
+      'language': language,  // Send elder's language
+    });
     return JournalEntry.fromJson(data);
   }
 

@@ -38,13 +38,44 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _greet() async {
     await Future.delayed(const Duration(milliseconds: 600));
     final h = DateTime.now().hour;
-    final g = h < 12 ? 'Good morning'
-        : h < 17 ? 'Good afternoon'
-        : 'Good evening';
-    await TtsService.speak(
-      '$g ${widget.elder.name}. How are you today?',
-      locale: widget.elder.ttsLocale,
-    );
+    final greeting = _getGreeting(h);
+    await TtsService.speak(greeting, locale: widget.elder.ttsLocale);
+  }
+
+  String _getGreeting(int hour) {
+    final name = widget.elder.name;
+    final lang = widget.elder.language;
+    
+    if (lang == 'hi') {
+      if (hour < 12) return 'सुप्रभात $name। आज आप कैसे हैं?';
+      if (hour < 17) return 'नमस्ते $name। आज आप कैसे हैं?';
+      return 'शुभ संध्या $name। आज आप कैसे हैं?';
+    } else if (lang == 'mr') {
+      if (hour < 12) return 'सुप्रभात $name। आज तुम्ही कसे आहात?';
+      if (hour < 17) return 'नमस्कार $name। आज तुम्ही कसे आहात?';
+      return 'शुभ संध्याकाळ $name। आज तुम्ही कसे आहात?';
+    } else if (lang == 'ta') {
+      if (hour < 12) return 'காலை வணக்கம் $name। இன்று நீங்கள் எப்படி இருக்கிறீர்கள்?';
+      if (hour < 17) return 'மதிய வணக்கம் $name। இன்று நீங்கள் எப்படி இருக்கிறீர்கள்?';
+      return 'மாலை வணக்கம் $name। இன்று நீங்கள் எப்படி இருக்கிறீர்கள்?';
+    } else if (lang == 'te') {
+      if (hour < 12) return 'శుభోదయం $name। ఈరోజు మీరు ఎలా ఉన్నారు?';
+      if (hour < 17) return 'నమస్కారం $name। ఈరోజు మీరు ఎలా ఉన్నారు?';
+      return 'శుభ సాయంత్రం $name। ఈరోజు మీరు ఎలా ఉన్నారు?';
+    } else if (lang == 'gu') {
+      if (hour < 12) return 'સુપ્રભાત $name। આજે તમે કેવા છો?';
+      if (hour < 17) return 'નમસ્તે $name। આજે તમે કેવા છો?';
+      return 'શુભ સાંજ $name। આજે તમે કેવા છો?';
+    } else if (lang == 'bn') {
+      if (hour < 12) return 'সুপ্রভাত $name। আজ আপনি কেমন আছেন?';
+      if (hour < 17) return 'নমস্কার $name। আজ আপনি কেমন আছেন?';
+      return 'শুভ সন্ধ্যা $name। আজ আপনি কেমন আছেন?';
+    } else {
+      // English (default)
+      if (hour < 12) return 'Good morning $name. How are you today?';
+      if (hour < 17) return 'Good afternoon $name. How are you today?';
+      return 'Good evening $name. How are you today?';
+    }
   }
 
   String get _greeting {

@@ -34,6 +34,7 @@ def create_journal_entry(
         raise HTTPException(status_code=404, detail="Elder not found")
 
     logger.info(f"📝 Processing journal entry for elder {elder.name}: '{data.raw_text[:50]}...'")
+    logger.info(f"🌍 Language received: {data.language}")  # DEBUG: Check language
 
     # ── Real AI: Transformers sentiment → Gemini summary ─────────────────────
     try:
@@ -43,7 +44,8 @@ def create_journal_entry(
         summary = generate_journal_summary(
             text=data.raw_text,
             mood_label=mood_label,
-            elder_name=elder.name
+            elder_name=elder.name,
+            language=data.language  # Pass elder's language
         )
         logger.info(f"   AI Summary generated: '{summary[:100]}...'")
     except Exception as e:
