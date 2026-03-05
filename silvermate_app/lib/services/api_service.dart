@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
 import '../models/reminder.dart';
@@ -15,22 +16,73 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> _post(String path, Map body, {String? token}) async {
-    final res = await http.post(Uri.parse('$_b$path'),
-        headers: _h(token: token), body: jsonEncode(body))
-        .timeout(const Duration(seconds: 12));
-    final data = jsonDecode(res.body);
-    if (res.statusCode >= 400) throw Exception(data['detail'] ?? 'Request failed');
-    return data;
+    try {
+      print('📤 POST Request to: $_b$path');
+      print('   Body: ${jsonEncode(body).substring(0, jsonEncode(body).length > 100 ? 100 : jsonEncode(body).length)}...');
+      
+      final res = await http.post(Uri.parse('$_b$path'),
+          headers: _h(token: token), body: jsonEncode(body))
+          .timeout(const Duration(seconds: 30));  // Increased from 12 to 30
+      
+      print('📥 Response status: ${res.statusCode}');
+      
+      // Check if response is valid JSON
+      dynamic data;
+      try {
+        data = jsonDecode(res.body);
+      } catch (e) {
+        print('❌ Invalid JSON response: ${res.body.substring(0, res.body.length > 200 ? 200 : res.body.length)}');
+        throw Exception('Invalid server response. Please try again.');
+      }
+      
+      if (res.statusCode >= 400) {
+        final errorMsg = data is Map ? (data['detail'] ?? 'Request failed') : 'Request failed';
+        print('❌ Server error: $errorMsg');
+        throw Exception(errorMsg);
+      }
+      
+      print('✅ Request successful');
+      return data is Map<String, dynamic> ? data : {'data': data};
+    } on TimeoutException {
+      print('❌ Timeout after 30 seconds');
+      throw Exception('Connection timeout. Please check your internet.');
+    } on http.ClientException catch (e) {
+      print('❌ Network error: $e');
+      throw Exception('Network error. Please check your connection.');
+    } catch (e) {
+      print('❌ Unexpected error: $e');
+      if (e is Exception) rethrow;
+      throw Exception('Unexpected error: $e');
+    }
   }
 
   static Future<dynamic> _get(String path, {String? token}) async {
-    final res = await http.get(Uri.parse('$_b$path'), headers: _h(token: token))
-        .timeout(const Duration(seconds: 12));
-    if (res.statusCode >= 400) {
-      final d = jsonDecode(res.body);
-      throw Exception(d['detail'] ?? 'Request failed');
+    try {
+      final res = await http.get(Uri.parse('$_b$path'), headers: _h(token: token))
+          .timeout(const Duration(seconds: 12));
+      
+      // Check if response is valid JSON
+      dynamic data;
+      try {
+        data = jsonDecode(res.body);
+      } catch (e) {
+        throw Exception('Invalid server response. Please try again.');
+      }
+      
+      if (res.statusCode >= 400) {
+        final errorMsg = data is Map ? (data['detail'] ?? 'Request failed') : 'Request failed';
+        throw Exception(errorMsg);
+      }
+      
+      return data;
+    } on TimeoutException {
+      throw Exception('Connection timeout. Please check your internet.');
+    } on http.ClientException {
+      throw Exception('Network error. Please check your connection.');
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw Exception('Unexpected error: $e');
     }
-    return jsonDecode(res.body);
   }
 
   // ── Auth ──────────────────────────────────────────────────────────────────

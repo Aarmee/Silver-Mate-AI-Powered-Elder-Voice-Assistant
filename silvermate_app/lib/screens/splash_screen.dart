@@ -32,19 +32,41 @@ class _SplashScreenState extends State<SplashScreen>
     if (!mounted) return;
 
     final auth = context.read<AuthProvider>();
-    await auth.init();
-    if (!mounted) return;
+    
+    try {
+      await auth.init();
+      if (!mounted) return;
 
-    if (!auth.loggedIn) { _go(const LoginScreen()); return; }
+      if (!auth.loggedIn) { 
+        _go(const LoginScreen()); 
+        return; 
+      }
 
-    final ep = context.read<ElderProvider>();
-    await ep.loadElders(auth.token!);
-    if (!mounted) return;
+      final ep = context.read<ElderProvider>();
+      
+      try {
+        await ep.loadElders(auth.token!);
+      } catch (e) {
+        // If loading elders fails, logout and go to login
+        if (mounted) {
+          await auth.logout();
+          _go(const LoginScreen());
+          return;
+        }
+      }
+      
+      if (!mounted) return;
 
-    if (ep.current != null) {
-      _go(HomeScreen(elder: ep.current!));
-    } else {
-      _go(const ElderSelectScreen());
+      if (ep.current != null) {
+        _go(HomeScreen(elder: ep.current!));
+      } else {
+        _go(const ElderSelectScreen());
+      }
+    } catch (e) {
+      // If anything fails, go to login
+      if (mounted) {
+        _go(const LoginScreen());
+      }
     }
   }
 

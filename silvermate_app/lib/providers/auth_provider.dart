@@ -44,9 +44,19 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> _persist(Map<String, dynamic> d) async {
+    // Validate response has required fields
+    if (!d.containsKey('access_token') || !d.containsKey('user_id') || !d.containsKey('user_name')) {
+      throw Exception('Invalid server response. Missing required fields.');
+    }
+    
     _token    = d['access_token'];
     _userId   = d['user_id'];
     _userName = d['user_name'];
+    
+    if (_token == null || _userId == null || _userName == null) {
+      throw Exception('Invalid authentication data received.');
+    }
+    
     _status   = AuthStatus.authenticated;
     await StorageService.saveToken(_token!);
     await StorageService.saveUserInfo(userId: _userId!, userName: _userName!);

@@ -48,7 +48,16 @@ class ElderCreate(BaseModel):
     def name_not_empty(cls, v):
         if not v.strip():
             raise ValueError("Elder name cannot be empty")
+        if len(v.strip()) < 2:
+            raise ValueError("Elder name must be at least 2 characters")
         return v.strip()
+    
+    @field_validator("age")
+    @classmethod
+    def age_valid(cls, v):
+        if v is not None and (v < 0 or v > 150):
+            raise ValueError("Age must be between 0 and 150")
+        return v
 
 
 class ElderUpdate(BaseModel):

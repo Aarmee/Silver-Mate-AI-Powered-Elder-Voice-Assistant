@@ -16,6 +16,16 @@ def create_journal_entry(
     data: schemas.JournalCreate,
     db: Session = Depends(get_db)
 ):
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    # ── Validate input length ─────────────────────────────────────────────────
+    if len(data.raw_text) > 5000:
+        raise HTTPException(status_code=400, detail="Journal text too long (max 5000 characters)")
+    
+    if len(data.raw_text.strip()) < 3:
+        raise HTTPException(status_code=400, detail="Journal text too short")
+    
     elder = db.query(models.Elder).filter(
         models.Elder.id == data.elder_id,
         models.Elder.is_active == True
@@ -23,13 +33,24 @@ def create_journal_entry(
     if not elder:
         raise HTTPException(status_code=404, detail="Elder not found")
 
+    logger.info(f"📝 Processing journal entry for elder {elder.name}: '{data.raw_text[:50]}...'")
+
     # ── Real AI: Transformers sentiment → Gemini summary ─────────────────────
-    mood_score, mood_label = analyze_mood(data.raw_text)
-    summary = generate_journal_summary(
-        text=data.raw_text,
-        mood_label=mood_label,
-        elder_name=elder.name
-    )
+    try:
+        mood_score, mood_label = analyze_mood(data.raw_text)
+        logger.info(f"   Mood detected: {mood_label} (score: {mood_score})")
+        
+        summary = generate_journal_summary(
+            text=data.raw_text,
+            mood_label=mood_label,
+            elder_name=elder.name
+        )
+        logger.info(f"   AI Summary generated: '{summary[:100]}...'")
+    except Exception as e:
+        logger.warning(f"   AI processing failed: {e}, using fallback")
+        # Fallback if AI fails
+        mood_score, mood_label = 0.0, "neutral"
+        summary = f"Elder shared: {data.raw_text[:100]}..."
 
     entry = models.JournalEntry(
         elder_id=data.elder_id,
@@ -41,6 +62,8 @@ def create_journal_entry(
     db.add(entry)
     db.commit()
     db.refresh(entry)
+    
+    logger.info(f"✅ Journal entry saved (ID: {entry.id})")
     return entry
 
 

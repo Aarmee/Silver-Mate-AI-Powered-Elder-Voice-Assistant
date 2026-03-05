@@ -18,8 +18,8 @@ class ReminderProvider extends ChangeNotifier {
 
     try {
       _reminders = await ApiService.syncReminders(elderId);
-    } catch (_) {
-      _error = "Failed to load reminders";
+    } catch (e) {
+      _error = e.toString().replaceAll('Exception: ', '');
     }
 
     _loading = false;

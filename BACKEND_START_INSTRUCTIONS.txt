@@ -1,0 +1,59 @@
+╔══════════════════════════════════════════════════════════════════╗
+║                                                                  ║
+║   🔴 YOUR BACKEND IS RUNNING INCORRECTLY!                       ║
+║                                                                  ║
+║   Current:  uvicorn main:app --reload                           ║
+║   Listens:  127.0.0.1:8000 (localhost only) ❌                  ║
+║   Result:   Phone can't connect → Timeout                       ║
+║                                                                  ║
+╚══════════════════════════════════════════════════════════════════╝
+
+╔══════════════════════════════════════════════════════════════════╗
+║                                                                  ║
+║   ✅ CORRECT WAY TO START BACKEND:                              ║
+║                                                                  ║
+║   1. Open PowerShell                                            ║
+║   2. cd silvermate-backend                                      ║
+║   3. .\venv\Scripts\Activate.ps1                                ║
+║   4. uvicorn main:app --reload --host 0.0.0.0 --port 8000       ║
+║                                                                  ║
+║   OR just run:                                                  ║
+║   .\start_backend.ps1                                           ║
+║                                                                  ║
+╚══════════════════════════════════════════════════════════════════╝
+
+╔══════════════════════════════════════════════════════════════════╗
+║                                                                  ║
+║   📊 WHAT YOU'LL SEE:                                           ║
+║                                                                  ║
+║   INFO: Uvicorn running on http://0.0.0.0:8000 ✅               ║
+║                                                                  ║
+║   This means backend is accessible from:                        ║
+║   • http://localhost:8000 (your computer)                       ║
+║   • http://10.150.209.74:8000 (your phone)                      ║
+║                                                                  ║
+╚══════════════════════════════════════════════════════════════════╝
+
+╔══════════════════════════════════════════════════════════════════╗
+║                                                                  ║
+║   🧪 TEST IT:                                                   ║
+║                                                                  ║
+║   1. Start backend with --host 0.0.0.0                          ║
+║   2. Open browser on your phone                                 ║
+║   3. Go to: http://10.150.209.74:8000                           ║
+║   4. Should see: {"status":"Silver-Mate API is running 🟣"}     ║
+║                                                                  ║
+║   If you see that → Backend is accessible! ✅                   ║
+║   If timeout → Check firewall or WiFi                           ║
+║                                                                  ║
+╚══════════════════════════════════════════════════════════════════╝
+
+╔══════════════════════════════════════════════════════════════════╗
+║                                                                  ║
+║   ⚡ AFTER FIXING:                                              ║
+║                                                                  ║
+║   Elder creation will take < 1 second instead of timing out!    ║
+║                                                                  ║
+╚══════════════════════════════════════════════════════════════════╝
+
+THE KEY: Always use --host 0.0.0.0 when starting backend!

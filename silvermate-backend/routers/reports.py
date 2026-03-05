@@ -37,11 +37,14 @@ def generate_weekly_report(elder_id: int, db: Session) -> models.WeeklyReport:
     dominant_mood = "No data"
     if entries:
         scores = [e.mood_score for e in entries if e.mood_score is not None]
-        avg_mood = round(sum(scores) / len(scores), 2) if scores else None
+        if scores:  # Check if we have any valid scores
+            avg_mood = round(sum(scores) / len(scores), 2)
         mood_counts = {}
         for e in entries:
-            mood_counts[e.mood_label] = mood_counts.get(e.mood_label, 0) + 1
-        dominant_mood = max(mood_counts, key=mood_counts.get)
+            if e.mood_label:  # Only count non-null mood labels
+                mood_counts[e.mood_label] = mood_counts.get(e.mood_label, 0) + 1
+        if mood_counts:  # Only get dominant if we have data
+            dominant_mood = max(mood_counts, key=mood_counts.get)
 
     # ── Get elder name for personalized Gemini narrative ─────────────────────
     elder = db.query(models.Elder).filter(models.Elder.id == elder_id).first()

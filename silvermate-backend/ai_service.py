@@ -35,7 +35,7 @@ def get_gemini():
         try:
             import google.generativeai as genai
             genai.configure(api_key=settings.GEMINI_API_KEY)
-            _gemini_model = genai.GenerativeModel("gemini-1.5-flash")
+            _gemini_model = genai.GenerativeModel("gemini-1.5-flash-latest")  # Fixed model name
             logger.info("✅ Gemini client initialized")
         except Exception as e:
             logger.warning(f"⚠️ Gemini init failed: {e}")

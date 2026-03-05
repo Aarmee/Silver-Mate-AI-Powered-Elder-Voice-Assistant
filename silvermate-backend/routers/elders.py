@@ -28,6 +28,13 @@ def create_elder(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
+    import time
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    start = time.time()
+    logger.info(f"Creating elder: {data.name}")
+    
     elder = models.Elder(
         caregiver_id=current_user.id,
         name=data.name,
@@ -35,9 +42,16 @@ def create_elder(
         phone_number=data.phone_number,
         language=data.language or "en"
     )
+    
+    db_start = time.time()
     db.add(elder)
     db.commit()
-    db.refresh(elder)
+    # db.refresh(elder) removed - not needed, elder already has all data
+    db_time = time.time() - db_start
+    
+    total_time = time.time() - start
+    logger.info(f"Elder created in {total_time:.2f}s (DB: {db_time:.2f}s)")
+    
     return elder
 
 

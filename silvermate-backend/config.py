@@ -15,7 +15,11 @@ class Settings(BaseSettings):
     ALLOWED_ORIGINS: List[str] = [
         "http://localhost:3000",
         "http://localhost:5173",
-        "http://10.0.2.2:3000",
+        "http://10.0.2.2:3000",      # Android emulator
+        "http://10.0.2.2:8000",      # Android emulator backend
+        "http://10.150.209.74:3000", # Real device (update with your IP)
+        "http://10.150.209.74:8000", # Real device backend
+        "http://192.168.*",          # Allow all local network IPs
     ]
 
     # ── AI API Keys ───────────────────────────────────────────────────────────
