@@ -7,9 +7,9 @@
 
 class AppConfig {
   // ── Backend URL ───────────────────────────────────────────────────────────
-  static const String baseUrl = 'http://10.150.209.74:8000'; // Change this to your laptop's IP when using real phone
-  // IMPORTANT: Change above to your laptop's WiFi IP when using real phone
-  // Example:   static const String baseUrl = 'http://192.168.1.5:8000';
+  static const String baseUrl = 'http://10.150.209.74:8000'; // PC Wi-Fi IP address
+  // IMPORTANT: If connection fails, run get_pc_ip.ps1 to get current IP
+  // PC IP can change when reconnecting to Wi-Fi
 
   static const String tokenKey     = 'sm_token';
   static const String userIdKey    = 'sm_uid';

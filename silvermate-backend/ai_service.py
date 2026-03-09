@@ -1,9 +1,9 @@
 """
 ai_service.py — Silver-Mate AI Layer
-Groq  → Intent detection (fast, real-time)
-Gemini → Journal summary + weekly report narrative (quality)
-Transformers → Local sentiment analysis (offline, no API cost)
-Rule-based → Fallback for everything (always works)
+Groq   → Intent detection (fast, real-time)
+Gemini → Journal summary + weekly report (quality, multilingual)
+Transformers → Local sentiment analysis (offline)
+Rule-based → Fallback for everything
 """
 
 import logging
@@ -11,9 +11,8 @@ from config import settings
 
 logger = logging.getLogger(__name__)
 
-# ── Load models/clients lazily (only when first used) ────────────────────────
-_groq_client = None
-_gemini_model = None
+_groq_client        = None
+_gemini_model       = None
 _sentiment_pipeline = None
 
 
@@ -35,7 +34,7 @@ def get_gemini():
         try:
             import google.generativeai as genai
             genai.configure(api_key=settings.GEMINI_API_KEY)
-            _gemini_model = genai.GenerativeModel("gemini-1.5-flash-latest")  # Fixed model name
+            _gemini_model = genai.GenerativeModel("gemini-1.5-flash")
             logger.info("✅ Gemini client initialized")
         except Exception as e:
             logger.warning(f"⚠️ Gemini init failed: {e}")
@@ -61,30 +60,21 @@ def get_sentiment_pipeline():
 # ── INTENT DETECTION ──────────────────────────────────────────────────────────
 
 def _intent_rules(text: str) -> str:
-    """Rule-based fallback intent detection. Always works, zero latency."""
     t = text.lower()
-    if any(w in t for w in ["remind", "medicine", "tablet", "pill", "याद", "दवाई"]):
+    if any(w in t for w in ["remind", "medicine", "tablet", "pill", "याद", "दवाई", "દવા", "மருந்து", "మందు"]):
         return "REMINDER"
-    elif any(w in t for w in ["call", "phone", "dial", "daughter", "son", "बेटी", "बेटा", "फोन"]):
+    elif any(w in t for w in ["call", "phone", "dial", "daughter", "son", "बेटी", "बेटा", "फोन", "દીકરી", "ফোন"]):
         return "CALL"
-    elif any(w in t for w in ["play", "music", "bhajan", "song", "गाना", "भजन", "बजाओ"]):
+    elif any(w in t for w in ["play", "music", "bhajan", "song", "गाना", "भजन", "ગીત", "பாட்டு"]):
         return "MUSIC"
     else:
         return "JOURNAL"
 
 
 def detect_intent(text: str) -> str:
-    """
-    Detect intent from elder's speech using Groq (fast).
-    Falls back to rule-based if Groq is unavailable.
-    Returns: REMINDER | CALL | MUSIC | JOURNAL
-    """
     client = get_groq()
-
     if client is None or not settings.GROQ_API_KEY:
-        logger.info("Using rule-based intent (Groq not available)")
         return _intent_rules(text)
-
     try:
         response = client.chat.completions.create(
             model="llama-3.1-8b-instant",
@@ -92,223 +82,245 @@ def detect_intent(text: str) -> str:
                 {
                     "role": "system",
                     "content": (
-                        "You are an intent classifier for a voice assistant app for elderly people. "
-                        "Classify the user's text into exactly ONE of these intents: "
-                        "REMINDER, CALL, MUSIC, or JOURNAL. "
-                        "REMINDER = wants to set/hear medicine reminders. "
-                        "CALL = wants to call family member. "
-                        "MUSIC = wants to play music or bhajan. "
-                        "JOURNAL = sharing feelings, thoughts, daily happenings. "
-                        "Reply with ONLY the single intent word. No explanation."
+                        "You are an intent classifier for a voice assistant for elderly Indian people. "
+                        "The user may speak in Hindi, Gujarati, Marathi, Tamil, Telugu, Bengali, or English. "
+                        "Classify into exactly ONE: REMINDER, CALL, MUSIC, or JOURNAL. "
+                        "Reply with ONLY that one word."
                     )
                 },
-                {
-                    "role": "user",
-                    "content": text
-                }
+                {"role": "user", "content": text}
             ],
             max_tokens=5,
-            temperature=0.0    # deterministic, no creativity
+            temperature=0.0
         )
         intent = response.choices[0].message.content.strip().upper()
-        valid = {"REMINDER", "CALL", "MUSIC", "JOURNAL"}
-        result = intent if intent in valid else "JOURNAL"
-        logger.info(f"Groq intent: '{text[:30]}' → {result}")
-        return result
-
+        return intent if intent in {"REMINDER", "CALL", "MUSIC", "JOURNAL"} else "JOURNAL"
     except Exception as e:
-        logger.warning(f"Groq intent failed, using rules: {e}")
+        logger.warning(f"Groq intent failed: {e}")
         return _intent_rules(text)
 
 
-# ── MOOD / SENTIMENT ANALYSIS ─────────────────────────────────────────────────
+# ── MOOD ANALYSIS ─────────────────────────────────────────────────────────────
 
-def _mood_rules(text: str) -> tuple[float, str]:
-    """Rule-based mood fallback. Works offline, supports Hindi keywords."""
+def _mood_rules(text: str) -> tuple:
     t = text.lower()
-    positive = ["happy", "good", "great", "wonderful", "joy", "love", "blessed",
-                "thankful", "fine", "well", "better", "nice", "smile", "content",
-                "peaceful", "खुश", "अच्छा", "ठीक", "सुखी", "प्रसन्न"]
-    negative = ["sad", "pain", "hurt", "lonely", "tired", "weak", "sick", "miss",
-                "worry", "anxious", "bad", "worse", "afraid", "angry", "cry",
-                "दर्द", "अकेला", "थका", "बीमार", "दुखी", "चिंता", "डर"]
-
+    positive = ["happy", "good", "great", "joy", "love", "blessed", "fine", "well", "nice", "smile",
+                "खुश", "अच्छा", "ठीक", "सुखी", "ખુશ", "સારું", "ઠીક", "மகிழ்ச்சி", "బాగు"]
+    negative = ["sad", "pain", "lonely", "tired", "sick", "worry", "bad", "afraid", "cry",
+                "दर्द", "अकेला", "थका", "बीमार", "दुखी", "ચિંता", "દુઃખ", "வலி", "బాధ"]
     pos = sum(1 for w in positive if w in t)
     neg = sum(1 for w in negative if w in t)
     total = pos + neg
-
     if total == 0:
         return 0.0, "neutral"
-
     score = (pos - neg) / total
-    if score > 0.3:   label = "happy"
+    if score > 0.3:    label = "happy"
     elif score < -0.3: label = "sad"
     elif neg > 0:      label = "anxious"
     else:              label = "neutral"
-
     return round(score, 2), label
 
 
-def analyze_mood(text: str) -> tuple[float, str]:
-    """
-    Analyze mood from journal text using local Transformers model.
-    Falls back to rule-based if model not loaded.
-    Returns: (mood_score, mood_label)
-    """
+def analyze_mood(text: str) -> tuple:
     pipe = get_sentiment_pipeline()
-
     if pipe is None:
-        logger.info("Using rule-based mood (Transformers not available)")
         return _mood_rules(text)
-
     try:
-        # Truncate to 512 chars (model limit)
         result = pipe(text[:512])[0]
         if isinstance(result, list):
             result = result[0]
-
         label_raw = result["label"].lower()
-        score = result["score"]
-
-        if "positive" in label_raw:
-            return round(score, 2), "happy"
-        elif "negative" in label_raw:
-            return round(-score, 2), "sad"
-        else:
-            return 0.0, "neutral"
-
+        score     = result["score"]
+        if "positive" in label_raw:   return round(score, 2),  "happy"
+        elif "negative" in label_raw: return round(-score, 2), "sad"
+        else:                         return 0.0, "neutral"
     except Exception as e:
-        logger.warning(f"Transformers mood failed, using rules: {e}")
+        logger.warning(f"Transformers mood failed: {e}")
         return _mood_rules(text)
 
 
 # ── JOURNAL SUMMARY ───────────────────────────────────────────────────────────
+# Each language gets its own native-script prompt so Gemini NEVER defaults to English.
 
 def _summary_template(text: str, mood_label: str) -> str:
-    """Template-based fallback summary."""
-    mood_phrases = {
+    phrases = {
         "happy":   "Elder appears to be in good spirits today.",
         "sad":     "Elder expressed some sadness or loneliness today.",
         "anxious": "Elder seems worried or uncomfortable today.",
-        "neutral": "Elder's mood appears stable and neutral today."
+        "neutral": "Elder's mood appears stable today."
     }
-    base = mood_phrases.get(mood_label, "Elder shared their thoughts today.")
+    base    = phrases.get(mood_label, "Elder shared their thoughts today.")
     excerpt = text[:80] + "..." if len(text) > 80 else text
-    return f"{base} They said: \"{excerpt}\""
+    return f'{base} They said: "{excerpt}"'
 
 
-def generate_journal_summary(text: str, mood_label: str, elder_name: str = "the elder", language: str = "en") -> str:
+def generate_journal_summary(text: str, mood_label: str,
+                              elder_name: str = "the elder",
+                              language: str = "en") -> str:
     """
-    Generate a warm, caring journal summary using Gemini.
-    Falls back to template if Gemini unavailable.
-    Responds in the elder's language.
+    Generate a warm journal summary via Gemini in the elder's language.
+    Every language has a native-script prompt so Gemini cannot default to English.
     """
     model = get_gemini()
-
     if model is None or not settings.GEMINI_API_KEY:
-        logger.info("Using template summary (Gemini not available)")
         return _summary_template(text, mood_label)
 
-    # Language mapping for Gemini
-    language_names = {
-        "en": "English",
-        "hi": "Hindi (हिंदी)",
-        "mr": "Marathi (मराठी)",
-        "gu": "Gujarati (ગુજરાતી)",
-        "ta": "Tamil (தமிழ்)",
-        "te": "Telugu (తెలుగు)",
-        "bn": "Bengali (বাংলা)"
-    }
-    lang_name = language_names.get(language, "English")
-
-    try:
-        # Make the language instruction VERY strong for Gemini
-        if language == "hi":
-            prompt = f"""आप एक दयालु AI हैं जो देखभाल करने वालों को उनके बुजुर्ग परिवार के सदस्य को समझने में मदद करते हैं।
-
+    # ── Native-script prompts ─────────────────────────────────────────────────
+    if language == "hi":
+        prompt = f"""आप एक दयालु AI हैं।
 बुजुर्ग का नाम: {elder_name}
-आज उनका मूड: {mood_label}
-उन्होंने क्या कहा: "{text}"
+मूड: {mood_label}
+उन्होंने कहा: "{text}"
 
-महत्वपूर्ण: केवल हिंदी में जवाब दें। अंग्रेजी में बिल्कुल नहीं।
+देखभाल करने वाले के लिए हिंदी में 2 वाक्यों में गर्म सारांश लिखें।
+पूरा जवाब केवल हिंदी में। अंग्रेजी का एक भी शब्द नहीं।"""
 
-देखभाल करने वाले के लिए हिंदी में 2 वाक्यों में एक गर्मजोशी भरा सारांश लिखें:
-- वाक्य 1: बुजुर्ग ने आज क्या व्यक्त किया या महसूस किया (विशिष्ट रहें)।
-- वाक्य 2: देखभाल करने वाले के लिए एक छोटा सा कार्रवाई योग्य सुझाव।
-कुल 60 शब्दों से कम रखें। गर्मजोशी भरा और मानवीय रहें, नैदानिक नहीं।
+    elif language == "gu":
+        prompt = f"""તમે એક દયાળુ AI છો.
+વૃદ્ધ વ્યક્તિનું નામ: {elder_name}
+મૂડ: {mood_label}
+તેઓએ કહ્યું: "{text}"
 
-याद रखें: आपकी पूरी प्रतिक्रिया हिंदी में होनी चाहिए। अंग्रेजी का एक भी शब्द नहीं।"""
-        elif language == "ta":
-            prompt = f"""நீங்கள் ஒரு இரக்கமுள்ள AI ஆவீர்கள், பராமரிப்பாளர்களுக்கு அவர்களின் வயதான குடும்ப உறுப்பினரைப் புரிந்துகொள்ள உதவுகிறீர்கள்.
+સંભાળ રાખનાર માટે ગુજરાતીમાં 2 વાક્યોમાં ઉષ્મા ભરેલો સારાંશ લખો.
+સંપૂર્ણ જવાબ ફક્ત ગુજરાતીમાં. અંગ્રેજીનો એક પણ શબ્દ નહીં."""
 
+    elif language == "mr":
+        prompt = f"""तुम्ही एक दयाळू AI आहात.
+वृद्ध व्यक्तीचे नाव: {elder_name}
+मूड: {mood_label}
+त्यांनी सांगितले: "{text}"
+
+काळजी घेणाऱ्यासाठी मराठीत 2 वाक्यांत उबदार सारांश लिहा.
+संपूर्ण उत्तर फक्त मराठीत. इंग्रजीचा एकही शब्द नाही."""
+
+    elif language == "ta":
+        prompt = f"""நீங்கள் ஒரு இரக்கமுள்ள AI.
 முதியவரின் பெயர்: {elder_name}
-இன்று அவர்களின் மனநிலை: {mood_label}
-அவர்கள் என்ன சொன்னார்கள்: "{text}"
+மனநிலை: {mood_label}
+அவர்கள் சொன்னார்கள்: "{text}"
 
-முக்கியம்: தமிழில் மட்டுமே பதிலளிக்கவும். ஆங்கிலத்தில் இல்லை.
+பராமரிப்பாளருக்கு தமிழில் 2 வாக்கியங்களில் அன்பான சுருக்கம் எழுதுங்கள்.
+முழு பதிலும் தமிழில் மட்டுமே. ஆங்கிலம் இல்லை."""
 
-பராமரிப்பாளருக்கு தமிழில் 2 வாக்கியங்களில் அன்பான சுருக்கத்தை எழுதுங்கள்:
-- வாக்கியம் 1: முதியவர் இன்று என்ன வெளிப்படுத்தினார் அல்லது உணர்ந்தார் (குறிப்பிட்டதாக இருங்கள்).
-- வாக்கியம் 2: பராமரிப்பாளருக்கு ஒரு சிறிய செயல்படுத்தக்கூடிய பரிந்துரை.
-மொத்தம் 60 வார்த்தைகளுக்குள் வைத்திருங்கள். அன்பாகவும் மனிதாபிமானமாகவும் இருங்கள், மருத்துவமாக இல்லை.
+    elif language == "te":
+        prompt = f"""మీరు ఒక దయగల AI.
+వృద్ధుల పేరు: {elder_name}
+మూడ్: {mood_label}
+వారు చెప్పారు: "{text}"
 
-நினைவில் கொள்ளுங்கள்: உங்கள் முழு பதிலும் தமிழில் இருக்க வேண்டும். ஆங்கிலத்தில் ஒரு வார்த்தை கூட இல்லை."""
-        else:
-            # For other languages, use English prompt with strong instruction
-            prompt = f"""You are a compassionate AI helping caregivers understand their elderly family member.
+సంరక్షకుడికి తెలుగులో 2 వాక్యాలలో వెచ్చని సారాంశం రాయండి.
+మొత్తం సమాధానం తెలుగులో మాత్రమే. ఇంగ్లీష్ వద్దు."""
 
+    elif language == "bn":
+        prompt = f"""আপনি একজন সহানুভূতিশীল AI।
+বয়স্ক ব্যক্তির নাম: {elder_name}
+মেজাজ: {mood_label}
+তারা বলেছেন: "{text}"
+
+পরিচর্যাকারীর জন্য বাংলায় ২টি বাক্যে উষ্ণ সারসংক্ষেপ লিখুন।
+সম্পূর্ণ উত্তর শুধুমাত্র বাংলায়। ইংরেজি একটি শব্দও নয়।"""
+
+    else:  # English
+        prompt = f"""You are a compassionate AI helping caregivers understand their elderly family member.
 Elder's name: {elder_name}
-Their mood today: {mood_label}
+Mood: {mood_label}
 What they said: "{text}"
 
-CRITICAL INSTRUCTION: You MUST respond ONLY in {lang_name} language. DO NOT use English at all.
+Write a warm 2-sentence summary in English for the caregiver.
+Sentence 1: what the elder felt/expressed. Sentence 2: one actionable suggestion.
+Max 60 words."""
 
-Write a warm, caring summary in {lang_name} for the caregiver in 2 sentences.
-- Sentence 1: What the elder expressed or felt today (be specific).
-- Sentence 2: One small actionable suggestion for the caregiver.
-Keep total under 60 words. Be warm and human, not clinical.
-
-REMEMBER: Your ENTIRE response must be in {lang_name}. Not a single word in English."""
-
-        logger.info(f"🤖 Calling Gemini with language: {lang_name} (code: {language})")
+    try:
+        logger.info(f"🤖 Gemini summary: elder={elder_name}, lang={language}")
         response = model.generate_content(prompt)
-        summary = response.text.strip()
-        logger.info(f"✅ Gemini summary generated for {elder_name} in {lang_name}")
-        logger.info(f"📄 Summary preview: {summary[:100]}...")
+        summary  = response.text.strip()
+        logger.info(f"✅ Summary: {summary[:80]}...")
         return summary
-
     except Exception as e:
-        logger.warning(f"Gemini summary failed, using template: {e}")
+        logger.warning(f"Gemini summary failed: {e}")
         return _summary_template(text, mood_label)
 
 
-# ── WEEKLY REPORT NARRATIVE ───────────────────────────────────────────────────
+# ── CONVERSATIONAL REPLY ──────────────────────────────────────────────────────
+# For multi-turn journal conversations — elder speaks, AI responds warmly,
+# elder speaks again. History is passed from Flutter.
 
-def generate_report_narrative(
+def generate_conversation_reply(
+    user_message: str,
+    history: list,          # [{"role": "user"|"model", "parts": "text"}, ...]
     elder_name: str,
-    adherence_percent: float,
-    taken: int,
-    total: int,
-    dominant_mood: str,
-    avg_mood_score: float,
-    journal_count: int
+    language: str = "en"
 ) -> str:
     """
-    Generate a human-readable weekly report narrative using Gemini.
-    Falls back to structured template if Gemini unavailable.
+    Generate a warm conversational reply in the elder's language.
+    history = previous turns so Gemini has context.
     """
     model = get_gemini()
+    if model is None or not settings.GEMINI_API_KEY:
+        return _simple_reply(user_message, language)
 
-    # Always build the data summary (used as fallback too)
+    lang_instruction = {
+        "hi": "हिंदी में जवाब दें। अंग्रेजी बिल्कुल नहीं।",
+        "gu": "ગુજરાતીમાં જવાબ આપો. અંગ્રેજી બિલ્કુલ નહીં.",
+        "mr": "मराठीत उत्तर द्या. इंग्रजी अजिबात नाही.",
+        "ta": "தமிழில் பதில் சொல்லுங்கள். ஆங்கிலம் வேண்டாம்.",
+        "te": "తెలుగులో సమాధానం ఇవ్వండి. ఇంగ్లీష్ వద్దు.",
+        "bn": "বাংলায় উত্তর দিন। ইংরেজি একদম নয়।",
+        "en": "Reply in English.",
+    }.get(language, "Reply in English.")
+
+    system_msg = (
+        f"You are a warm, caring voice companion for an elderly person named {elder_name}. "
+        f"You speak like a gentle friend, not a medical system. "
+        f"Keep replies SHORT — 2-3 sentences max. Ask one follow-up question to keep them talking. "
+        f"IMPORTANT: {lang_instruction}"
+    )
+
+    # Build Gemini chat history
+    try:
+        chat = model.start_chat(history=history)
+        # Prepend system instruction as first user turn if history is empty
+        if not history:
+            full_msg = f"[{system_msg}]\n\n{elder_name} says: {user_message}"
+        else:
+            full_msg = user_message
+
+        response = chat.send_message(full_msg)
+        reply    = response.text.strip()
+        logger.info(f"✅ Conversation reply for {elder_name} ({language}): {reply[:60]}...")
+        return reply
+    except Exception as e:
+        logger.warning(f"Gemini conversation failed: {e}")
+        return _simple_reply(user_message, language)
+
+
+def _simple_reply(text: str, language: str) -> str:
+    """Offline fallback reply."""
+    replies = {
+        "hi": "मैं समझता हूँ। आप बहुत अच्छा कर रहे हैं। क्या आप और बताना चाहेंगे?",
+        "gu": "હું સમજું છું. તમે ઘણું સારું કરી રહ્યા છો. શું તમે વધુ કહેવા માગો છો?",
+        "mr": "मला समजले. तुम्ही खूप चांगले करत आहात. तुम्हाला आणखी सांगायचे आहे का?",
+        "ta": "நான் புரிந்துகொள்கிறேன். நீங்கள் மிகவும் நன்றாக இருக்கிறீர்கள். இன்னும் சொல்ல விரும்புகிறீர்களா?",
+        "te": "నాకు అర్థమైంది. మీరు చాలా బాగున్నారు. మీరు ఇంకా చెప్పాలనుకుంటున్నారా?",
+        "bn": "আমি বুঝতে পেরেছি। আপনি খুব ভালো করছেন। আরো বলতে চান?",
+    }
+    return replies.get(language, "I understand. Thank you for sharing. Would you like to tell me more?")
+
+
+# ── WEEKLY REPORT ─────────────────────────────────────────────────────────────
+
+def generate_report_narrative(elder_name, adherence_percent, taken,
+                               total, dominant_mood, avg_mood_score,
+                               journal_count) -> str:
+    model = get_gemini()
     data_summary = (
         f"Weekly Report for {elder_name}:\n"
-        f"• Medicine adherence: {adherence_percent}% ({taken}/{total} reminders taken)\n"
-        f"• Dominant mood this week: {dominant_mood}\n"
-        f"• Average mood score: {avg_mood_score if avg_mood_score else 'No data'}\n"
-        f"• Journal entries this week: {journal_count}\n"
+        f"• Medicine adherence: {adherence_percent}% ({taken}/{total})\n"
+        f"• Dominant mood: {dominant_mood}\n"
+        f"• Journal entries: {journal_count}\n"
     )
     if adherence_percent < 50:
-        data_summary += "⚠️ Low adherence — please check in with elder.\n"
+        data_summary += "⚠️ Low adherence — please check in.\n"
     elif adherence_percent >= 80:
         data_summary += "✅ Great adherence this week!\n"
 
@@ -316,25 +328,16 @@ def generate_report_narrative(
         return data_summary
 
     try:
-        prompt = f"""You are a caring AI assistant generating a weekly health summary for a caregiver.
+        prompt = f"""Weekly health summary for caregiver:
+Elder: {elder_name}
+Adherence: {adherence_percent}% ({taken}/{total} reminders taken)
+Mood: {dominant_mood} (avg score: {avg_mood_score})
+Journal entries: {journal_count}
 
-Here is the data for {elder_name} this week:
-- Medicine adherence: {adherence_percent}% ({taken} out of {total} reminders taken)
-- Overall mood: {dominant_mood} (score: {avg_mood_score})
-- Journal entries recorded: {journal_count}
-
-Write a warm, professional weekly summary for the caregiver in 3-4 sentences.
-- Mention adherence with context (good/needs improvement).
-- Mention emotional wellbeing based on mood.
-- Give 1-2 caring suggestions for the coming week.
-- End on an encouraging note.
-Keep under 100 words. Be human and warm, not robotic."""
-
+Write a warm 3-sentence English summary for the caregiver.
+Mention adherence, emotional wellbeing, and 1 suggestion. Under 80 words."""
         response = model.generate_content(prompt)
-        narrative = response.text.strip()
-        logger.info(f"Gemini weekly narrative generated for {elder_name}")
-        return narrative
-
+        return response.text.strip()
     except Exception as e:
-        logger.warning(f"Gemini report failed, using template: {e}")
+        logger.warning(f"Gemini report failed: {e}")
         return data_summary

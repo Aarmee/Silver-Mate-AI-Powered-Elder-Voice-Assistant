@@ -18,3 +18,4 @@ google-generativeai==0.8.3
 groq==0.11.0
 transformers==4.46.0
 torch==2.5.1
+openai==1.51.2==1.51.0

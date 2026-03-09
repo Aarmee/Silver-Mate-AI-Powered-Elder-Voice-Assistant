@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     # ── AI API Keys ───────────────────────────────────────────────────────────
     GEMINI_API_KEY: str = ""
     GROQ_API_KEY: str = ""
+    OPENAI_API_KEY: str = ""
 
     # ── App ───────────────────────────────────────────────────────────────────
     APP_NAME: str = "Silver-Mate"

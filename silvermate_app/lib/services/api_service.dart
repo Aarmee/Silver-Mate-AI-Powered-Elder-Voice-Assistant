@@ -121,6 +121,12 @@ class ApiService {
         'response_method': 'button',
       });
 
+  static Future<void> logTaken({required int elderId, required int reminderId}) =>
+      logAdherence(elderId, reminderId, 'taken');
+
+  static Future<void> logMissed({required int elderId, required int reminderId}) =>
+      logAdherence(elderId, reminderId, 'missed');
+
   static Future<Map<String, dynamic>> adherenceStats(String token, int elderId) async =>
       await _get('/api/adherence/stats/$elderId', token: token);
 
@@ -132,6 +138,41 @@ class ApiService {
       'language': language,  // Send elder's language
     });
     return JournalEntry.fromJson(data);
+  }
+  // ── Reminder Call Conversation (Groq AI) ─────────────────────────────────
+  // Called by reminder_call_screen.dart after STT captures elder's response
+  static Future<Map<String, dynamic>> reminderChat({
+    required int    elderId,
+    required String medicineName,
+    required String elderResponse,
+    required String language,
+    required int    turn,
+  }) async {
+    final data = await _post('/api/journal/reminder-chat', {
+      'elder_id':       elderId,
+      'medicine_name':  medicineName,
+      'elder_response': elderResponse,
+      'language':       language,
+      'turn':           turn,
+    });
+    return data;
+  }
+
+  // ── Interactive Journal Chat (Gemini multi-turn) ──────────────────────────
+  // Called by journal_screen.dart for ongoing conversation
+  static Future<Map<String, dynamic>> journalChat({
+    required int          elderId,
+    required String       message,
+    required String       language,
+    required List<Map<String, String>> conversationHistory,
+  }) async {
+    final data = await _post('/api/journal/chat', {
+      'elder_id':             elderId,
+      'message':              message,
+      'language':             language,
+      'conversation_history': conversationHistory,
+    });
+    return data;
   }
 
   static Future<Map<String, dynamic>> moodSummary(String token, int elderId) async =>

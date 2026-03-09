@@ -1,5 +1,180 @@
 # 🚀 SILVERMATE - QUICK START GUIDE
 
+## 🎯 CURRENT TASK: TEST CALL-LIKE REMINDER UI
+
+The call-like reminder UI is fully implemented and ready to test!
+
+---
+
+## 📱 STEP 1: BUILD AND RUN
+
+```bash
+cd silvermate_app
+flutter clean
+flutter pub get
+flutter run
+```
+
+Wait for the app to build and install on your phone (takes 2-3 minutes).
+
+---
+
+## 🧪 STEP 2: TEST THE CALL UI
+
+### Option A: Add Temporary Test Button (Recommended)
+
+To test immediately without waiting for a real reminder:
+
+1. Open `silvermate_app/lib/screens/home_screen.dart`
+2. Find the `Scaffold` widget (around line 100)
+3. Add this `floatingActionButton` property:
+
+```dart
+floatingActionButton: FloatingActionButton(
+  onPressed: () async {
+    await CallUIService.showReminderCall(
+      medicineName: 'BP Tablet',
+      elderName: widget.elder.name,
+      elderId: widget.elder.id,
+      reminderId: 1,
+      time: '8:00 AM',
+      elderLanguage: widget.elder.language,
+    );
+  },
+  child: const Icon(Icons.phone),
+  backgroundColor: const Color(0xFF7C3AED),
+),
+```
+
+4. Add import at top: `import '../services/call_ui_service.dart';`
+5. Hot restart: Press `R` (capital R) in terminal
+6. Tap the floating phone button on home screen
+
+### Option B: Wait for Real Reminder
+
+1. Go to Reminders screen
+2. Set a reminder for current time + 1 minute
+3. Wait for the call UI to appear
+
+---
+
+## 📱 EXPECTED BEHAVIOR
+
+### When Call UI Appears:
+
+```
+┌─────────────────────────────────┐
+│                                 │
+│         🔵 [Avatar]             │
+│                                 │
+│    Medicine Reminder            │
+│                                 │
+│      BP Tablet                  │
+│      8:00 AM                    │
+│                                 │
+│                                 │
+│   [� Accept]  [🔴 Decline]    │
+│                                 │
+└─────────────────────────────────┘
+```
+
+1. **Full screen appears** (covers everything)
+2. **Screen turns on** (even if phone was locked)
+3. Shows medicine name and time
+4. Green "Accept" and Red "Decline" buttons
+
+### When You Press "Accept":
+
+1. Screen changes to listening mode
+2. AI speaks: "Hello [name]. Have you taken your [medicine]?"
+3. Microphone icon appears
+4. You can:
+   - **Say "Yes"** → Logs as TAKEN, says "Thank you", closes
+   - **Say "No"** → Logs as MISSED, says "Please take it soon", closes
+   - **Press "Taken" button** → Same as saying "Yes"
+   - **Press "Not Yet" button** → Same as saying "No"
+
+### When You Press "Decline":
+
+1. Logs as MISSED
+2. Screen closes immediately
+
+---
+
+## 🐛 TROUBLESHOOTING
+
+### Issue: Call UI doesn't appear
+
+**Solution:**
+1. Make sure you did `flutter clean` before `flutter run`
+2. Check Flutter logs for errors
+3. Verify permissions are granted (Settings → Apps → Silver-Mate → Permissions)
+
+### Issue: Screen doesn't turn on when locked
+
+**Solution:**
+1. Check Android version (works on Android 8+)
+2. Go to Settings → Apps → Silver-Mate → Display over other apps → Allow
+3. Disable battery optimization for Silver-Mate
+
+### Issue: Voice doesn't work
+
+**Solution:**
+1. Grant microphone permission
+2. Check Flutter logs for STT errors
+3. Use the "Taken" / "Not Yet" buttons instead
+
+### Issue: App crashes when testing
+
+**Solution:**
+1. Check Flutter logs: Look for error messages
+2. Make sure elder is logged in (elder context is loaded)
+3. Try restarting the app completely
+
+---
+
+## 📝 WHAT'S NEXT
+
+After testing works:
+
+1. ✅ Remove test button (if you added one)
+2. ⏳ Integrate with background service (so it triggers automatically)
+3. ⏳ Add DELAYED status to backend (for snooze functionality)
+4. ⏳ Add vibration/ringtone when call appears
+5. ⏳ Add snooze button (remind again in 10 minutes)
+
+---
+
+## 🎉 SUCCESS CRITERIA
+
+You'll know it's working when:
+
+1. ✅ Full screen appears when triggered
+2. ✅ Shows over lock screen
+3. ✅ Accept button works
+4. ✅ Voice interaction works (or buttons work)
+5. ✅ Logs to backend correctly
+6. ✅ Screen closes after action
+
+---
+
+## 📞 TESTING CHECKLIST
+
+- [ ] Build and run app successfully
+- [ ] Add test button (or set real reminder)
+- [ ] Trigger call UI
+- [ ] Press "Accept" button
+- [ ] Hear AI question
+- [ ] Say "Yes" or press "Taken"
+- [ ] Verify it logs to backend
+- [ ] Verify screen closes
+- [ ] Test "Decline" button
+- [ ] Test "Not Yet" button
+
+---
+
+# 📋 GENERAL QUICK START
+
 ## ✅ ALL CRASHES FIXED!
 
 ---
@@ -180,6 +355,7 @@ adb logcat | findstr "silvermate"
 | Reminder Service | ✅ Active | Simple timer-based |
 | TTS | ✅ Working | Multi-language support |
 | API Integration | ✅ Working | CORS fixed |
+| Call UI | ✅ Ready | Needs testing |
 
 ---
 
@@ -193,18 +369,20 @@ Your app is working if:
 5. ✅ You can see home screen
 6. ✅ Notifications appear
 7. ✅ TTS speaks reminders
+8. ⏳ Call UI appears for reminders
 
 ---
 
 ## 📞 NEED HELP?
 
 Check these files for details:
-- `FIXES_APPLIED.md` - Complete list of all changes
+- `CALL_UI_IMPLEMENTATION.md` - Complete call UI guide
+- `TEST_CALL_UI.md` - Testing instructions
 - Backend logs - Look for ✅ or ❌ messages
 - Flutter logs - `flutter logs`
 - Android logs - `adb logcat`
 
 ---
 
-**Last Updated**: March 2, 2026
-**Status**: ✅ Ready for Testing
+**Last Updated**: March 6, 2026
+**Status**: ✅ Ready for Testing Call UI

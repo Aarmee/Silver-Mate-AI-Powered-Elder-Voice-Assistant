@@ -1,155 +1,152 @@
+// lib/services/background_service_simple.dart
+//
+// Timer-based reminder checker (no foreground service complexity).
+// When reminder fires → notification + launches ReminderCallScreen via
+// a global navigator key, passing all data as constructor arguments.
+
 import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
-import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../screens/reminder_call_screen.dart';
 
-/// Simplified background service without foreground mode
-/// This avoids Android 13+ permission issues
+// ── Global navigator key — set this in main.dart ─────────────────────────────
+// In MaterialApp: navigatorKey: SimpleReminderService.navigatorKey
+final GlobalKey<NavigatorState> silverMateNavigatorKey =
+    GlobalKey<NavigatorState>();
+
 class SimpleReminderService {
   static Timer? _timer;
   static FlutterLocalNotificationsPlugin? _notifPlugin;
   static FlutterTts? _tts;
+  static final Set<String> _fired = {};  // prevents double-firing
 
-  static const _kReminderChannelId = 'silvermate_reminders';
-  static const _kReminderChannelName = 'Medicine Reminders';
+  static const _kChannelId   = 'silvermate_reminders';
+  static const _kChannelName = 'Medicine Reminders';
 
-  static Future<void> initialize() async {
-    _notifPlugin = FlutterLocalNotificationsPlugin();
-    _tts = FlutterTts();
-
-    // Initialize notifications
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const initSettings = InitializationSettings(android: androidSettings);
-    await _notifPlugin!.initialize(initSettings);
-
-    // Create notification channel
-    final android = _notifPlugin!.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-
-    if (android != null) {
-      await android.createNotificationChannel(
-        const AndroidNotificationChannel(
-          _kReminderChannelId,
-          _kReminderChannelName,
-          importance: Importance.max,
-          playSound: true,
-          enableVibration: true,
-        ),
-      );
-    }
-  }
-
+  // ── Start ─────────────────────────────────────────────────────────────────
   static Future<void> start() async {
-    if (_timer != null && _timer!.isActive) {
-      return; // Already running
-    }
+    await _initNotifications();
+    await _initTts();
 
-    // Check reminders every minute
-    _timer = Timer.periodic(const Duration(minutes: 1), (_) async {
-      await _checkReminders();
-    });
-
-    // Check immediately
+    // Check immediately, then every minute
     await _checkReminders();
-  }
-
-  static void stop() {
     _timer?.cancel();
-    _timer = null;
+    _timer = Timer.periodic(const Duration(minutes: 1), (_) => _checkReminders());
   }
 
+  static void stop() => _timer?.cancel();
+
+  // ── Notifications ─────────────────────────────────────────────────────────
+  static Future<void> _initNotifications() async {
+    _notifPlugin = FlutterLocalNotificationsPlugin();
+    await _notifPlugin!.initialize(
+      const InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      ),
+      onDidReceiveNotificationResponse: _onNotifTap,
+    );
+  }
+
+  static void _onNotifTap(NotificationResponse r) {
+    // Notification tap does nothing extra — call screen already shown
+  }
+
+  // ── TTS ───────────────────────────────────────────────────────────────────
+  static Future<void> _initTts() async {
+    _tts = FlutterTts();
+    await _tts!.setSpeechRate(0.45);
+    await _tts!.setVolume(1.0);
+  }
+
+  // ── Check reminders ───────────────────────────────────────────────────────
   static Future<void> _checkReminders() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final elderId = prefs.getInt('sm_eid');
-      final baseUrl = prefs.getString('sm_base_url') ?? 'http://10.0.2.2:8000';
+      final prefs      = await SharedPreferences.getInstance();
+      final elderId    = prefs.getInt('sm_eid');
+      final elderLang  = prefs.getString('sm_elang') ?? 'en';
+      final elderName  = prefs.getString('sm_ename') ?? '';
+      final baseUrl    = prefs.getString('sm_base_url') ?? '';
 
-      if (elderId == null) return;
+      if (elderId == null || baseUrl.isEmpty) return;
 
-      final res = await http
-          .get(
-            Uri.parse('$baseUrl/api/reminders/sync/$elderId'),
-            headers: {'Accept': 'application/json'},
-          )
-          .timeout(const Duration(seconds: 10));
+      final now  = DateTime.now();
+      final hhmm = '${now.hour.toString().padLeft(2,'0')}:${now.minute.toString().padLeft(2,'0')}';
 
-      if (res.statusCode != 200) return;
+      final resp = await http
+          .get(Uri.parse('$baseUrl/api/reminders/sync/$elderId'))
+          .timeout(const Duration(seconds: 8));
+      if (resp.statusCode != 200) return;
 
-      dynamic jsonData;
-      try {
-        jsonData = jsonDecode(res.body);
-      } catch (e) {
-        return;
-      }
-
-      if (jsonData is! List) return;
-
-      final List reminders = jsonData;
-      final now = DateTime.now();
-      final hhmm = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+      final reminders = jsonDecode(resp.body) as List;
 
       for (final r in reminders) {
-        if (r is! Map) continue;
-        if (!(r['is_active'] ?? true)) continue;
+        final raw  = r['reminder_time']?.toString() ?? '';
+        final time = raw.length >= 5 ? raw.substring(0, 5) : raw;
+        if (time != hhmm) continue;
 
-        final reminderTimeRaw = r['reminder_time'];
-        if (reminderTimeRaw == null || reminderTimeRaw is! String) continue;
+        final fireKey = '$elderId-${r['id']}-$hhmm';
+        if (_fired.contains(fireKey)) continue;
+        _fired.add(fireKey);
+        // Clear old keys after 2 minutes
+        Future.delayed(const Duration(minutes: 2), () => _fired.remove(fireKey));
 
-        final reminderTime = reminderTimeRaw.length >= 5 
-            ? reminderTimeRaw.substring(0, 5) 
-            : reminderTimeRaw;
+        final medicine    = r['medicine_name']?.toString() ?? 'your medicine';
+        final reminderId  = r['id'] as int? ?? 0;
 
-        if (reminderTime == hhmm) {
-          final medicineName = r['medicine_name']?.toString() ?? 'your medicine';
-
-          // Show notification
-          await _notifPlugin?.show(
-            r['id'] ?? now.millisecond,
-            '💊 Medicine Time!',
-            'Time to take $medicineName',
-            NotificationDetails(
-              android: AndroidNotificationDetails(
-                _kReminderChannelId,
-                _kReminderChannelName,
-                importance: Importance.max,
-                priority: Priority.high,
-                icon: '@mipmap/ic_launcher',
-                playSound: true,
-                enableVibration: true,
-              ),
+        // 1. Show notification
+        await _notifPlugin?.show(
+          reminderId,
+          '💊 Medicine Time!',
+          'Time to take $medicine',
+          NotificationDetails(
+            android: AndroidNotificationDetails(
+              _kChannelId, _kChannelName,
+              importance:      Importance.max,
+              priority:        Priority.high,
+              icon:            '@mipmap/ic_launcher',
+              playSound:       true,
+              enableVibration: true,
+              fullScreenIntent: true,
             ),
-          );
+          ),
+        );
 
-          // Speak reminder
-          final lang = prefs.getString('sm_elang') ?? 'en';
-          const locales = {
-            'hi': 'hi-IN',
-            'en': 'en-IN',
-            'mr': 'mr-IN',
-            'gu': 'gu-IN',
-            'ta': 'ta-IN',
-            'te': 'te-IN',
-          };
-
-          await _tts?.setLanguage(locales[lang] ?? 'en-IN');
-          await _tts?.speak('It is time to take your $medicineName.');
-        }
+        // 2. Navigate to call screen with all data as constructor args
+        silverMateNavigatorKey.currentState?.push(
+          MaterialPageRoute(
+            fullscreenDialog: true,
+            builder: (_) => ReminderCallScreen(
+              medicineName: medicine,
+              elderName:    elderName,
+              elderId:      elderId,
+              reminderId:   reminderId,
+              time:         hhmm,
+              lang:         elderLang,
+            ),
+          ),
+        );
       }
-    } catch (e) {
-      // Silently fail
+    } catch (_) {
+      // Never crash the timer loop
     }
   }
 
+  // ── Save context (call from HomeScreen after elder loads) ─────────────────
   static Future<void> saveContext({
-    required int elderId,
+    required int    elderId,
+    required String elderName,
     required String elderLang,
     required String baseUrl,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('sm_eid', elderId);
-    await prefs.setString('sm_elang', elderLang);
+    await prefs.setInt('sm_eid',        elderId);
+    await prefs.setString('sm_ename',   elderName);
+    await prefs.setString('sm_elang',   elderLang);
     await prefs.setString('sm_base_url', baseUrl);
+    debugPrint('✅ Reminder context saved: elder=$elderName ($elderLang) id=$elderId');
   }
 }

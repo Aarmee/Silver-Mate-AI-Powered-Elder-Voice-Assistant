@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 import logging
 
 from database import engine, Base
-from routers import auth, elders, reminders, adherence, journal, reports
+from routers import auth, elders, reminders, adherence, journal, reports, speech
 from config import settings
 
 # ── Configure logging ─────────────────────────────────────────────────────────
@@ -62,6 +62,7 @@ app.include_router(reminders.router,  prefix="/api/reminders",  tags=["Reminders
 app.include_router(adherence.router,  prefix="/api/adherence",  tags=["Adherence"])
 app.include_router(journal.router,    prefix="/api/journal",    tags=["Journal"])
 app.include_router(reports.router,    prefix="/api/reports",    tags=["Reports"])
+app.include_router(speech.router,     tags=["Speech"])
 
 
 @app.get("/")
