@@ -1,0 +1,48 @@
+<!-- 
+  ADD inside <manifest> (before <application>) in
+  android/app/src/main/AndroidManifest.xml
+-->
+
+<!-- Network -->
+<uses-permission android:name="android.permission.INTERNET"/>
+<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+
+<!-- Microphone -->
+<uses-permission android:name="android.permission.RECORD_AUDIO"/>
+
+<!-- Phone calls -->
+<uses-permission android:name="android.permission.CALL_PHONE"/>
+
+<!-- Background service (medicine reminder alarms) -->
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+<uses-permission android:name="android.permission.WAKE_LOCK"/>
+<uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+
+<!-- Notifications -->
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+<uses-permission android:name="android.permission.VIBRATE"/>
+
+<!-- 
+  ADD inside <application> tag:
+  Required for url_launcher (YouTube + phone) and TTS service
+-->
+<queries>
+  <intent>
+    <action android:name="android.intent.action.VIEW"/>
+    <data android:scheme="https"/>
+  </intent>
+  <intent>
+    <action android:name="android.intent.action.CALL"/>
+    <data android:scheme="tel"/>
+  </intent>
+  <intent>
+    <action android:name="android.intent.action.DIAL"/>
+    <data android:scheme="tel"/>
+  </intent>
+  <!-- Required for flutter_tts on Android 11+ -->
+  <intent>
+    <action android:name="android.intent.action.TTS_SERVICE"/>
+  </intent>
+</queries>

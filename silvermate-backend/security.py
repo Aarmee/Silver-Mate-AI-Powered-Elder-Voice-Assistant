@@ -60,7 +60,7 @@ def get_current_user(
         raise HTTPException(status_code=401, detail="Invalid token payload")
 
     user = db.query(models.User).filter(
-        models.User.id == int(user_id),
+        models.User.id == int(user_id.replace("elder:", "").split(":")[0]),
         models.User.is_active == True
     ).first()
 

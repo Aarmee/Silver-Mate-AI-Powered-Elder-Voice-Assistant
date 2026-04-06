@@ -1,81 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    package="com.example.silvermate_app">
+    xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- ── Required Permissions ─────────────────────────────────────────── -->
+    <!-- Network -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+
+    <!-- Microphone for voice interaction -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <uses-permission android:name="android.permission.WAKE_LOCK"/>
-    <uses-permission android:name="android.permission.VIBRATE"/>
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
+    <!-- Phone calls -->
+    <uses-permission android:name="android.permission.CALL_PHONE"/>
+
+    <!-- ── ALARM / LOCK SCREEN PERMISSIONS ─────────────────────────────────── -->
+    <!-- Exact alarms — fires at precise scheduled time -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!-- Android 13+ exact alarm permission -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
-    
-    <!-- ── Call-Like Reminder UI Permissions ────────────────────────────── -->
+    <!-- Full-screen notification on lock screen -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <!-- Turn screen on and acquire wake lock -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.DISABLE_KEYGUARD"/>
+    <!-- Show on lock screen -->
+    <!-- Foreground service -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <!-- Notifications (Android 13+) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <!-- Max alarm volume -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <!-- Battery optimization exemption -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <!-- Reboot rescheduling -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+
+    <queries>
+        <intent><action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/></intent>
+        <intent><action android:name="android.intent.action.DIAL"/>
+            <data android:scheme="tel"/></intent>
+    </queries>
 
     <application
         android:label="Silver-Mate"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:enableOnBackInvokedCallback="true"
+        android:directBootAware="true">
 
-        <!-- ── Main Activity ─────────────────────────────────────────────── -->
+        <!-- Flutter main activity — shown when elder taps Accept -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
+            android:taskAffinity=""
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
-            android:windowSoftInputMode="adjustResize">
-
-            <meta-data
-                android:name="io.flutter.embedding.android.NormalTheme"
+            android:windowSoftInputMode="adjustResize"
+            android:showOnLockScreen="true"
+            android:turnScreenOn="true">
+            <meta-data android:name="io.flutter.embedding.android.NormalTheme"
                 android:resource="@style/NormalTheme"/>
-
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        
-        <!-- ── Reminder Call Activity (Full-Screen) ─────────────────────── -->
+
+        <!-- Native call UI — shown on lock screen when alarm fires -->
+        <activity
+            android:name=".MedicineCallActivity"
+            android:exported="false"
+            android:showOnLockScreen="true"
+            android:turnScreenOn="true"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:launchMode="singleTop"
+            android:excludeFromRecents="true"
+            android:screenOrientation="portrait"/>
+
+        <!-- ReminderCallActivity — Flutter-based call UI -->
         <activity
             android:name=".ReminderCallActivity"
-            android:excludeFromRecents="true"
             android:exported="false"
-            android:launchMode="singleInstance"
-            android:showWhenLocked="true"
+            android:showOnLockScreen="true"
             android:turnScreenOn="true"
-            android:theme="@style/LaunchTheme"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
-            android:hardwareAccelerated="true"
-            android:windowSoftInputMode="adjustResize"/>
+            android:launchMode="singleTop"
+            android:excludeFromRecents="true"/>
 
-        <!-- Flutter embedding metadata -->
-        <meta-data
-            android:name="flutterEmbedding"
-            android:value="2"/>
-        <service
-            android:name="id.flutter.flutter_background_service.BackgroundService"
+        <!-- Alarm BroadcastReceiver — fires at exact scheduled time -->
+        <receiver
+            android:name=".AlarmReceiver"
+            android:exported="false"
+            android:directBootAware="true"/>
+
+        <!-- Dismiss receiver — stops ringtone -->
+        <receiver
+            android:name=".AlarmDismissReceiver"
+            android:exported="false"/>
+
+        <!-- Boot receiver — reschedules alarms after phone reboot -->
+        <receiver
+            android:name=".BootReceiver"
             android:exported="true"
-            android:foregroundServiceType="microphone|dataSync"
-            tools:replace="android:exported,android:foregroundServiceType" />
+            android:directBootAware="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
 
+        <!-- flutter_local_notifications -->
+        <receiver android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
+            android:exported="false"/>
+        <receiver android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
+
+        <meta-data android:name="flutterEmbedding" android:value="2"/>
     </application>
-
-    <!-- Flutter query support -->
-    <queries>
-        <intent>
-            <action android:name="android.intent.action.PROCESS_TEXT"/>
-            <data android:mimeType="text/plain"/>
-        </intent>
-    </queries>
-
 </manifest>

@@ -1,0 +1,4 @@
+.header{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px;gap:16px;flex-wrap:wrap}
+.title{font-size:26px;font-weight:900;letter-spacing:-.4px}
+.sub{font-size:13.5px;color:var(--t1);margin-top:4px;font-weight:600}
+.action{flex-shrink:0}

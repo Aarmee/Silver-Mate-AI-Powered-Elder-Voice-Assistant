@@ -1,0 +1,30 @@
+.page{display:flex;flex-direction:column;gap:16px}
+.skels{display:flex;flex-direction:column;gap:14px}
+
+.reportCard{background:linear-gradient(135deg,rgba(20,184,166,.07),rgba(8,120,180,.04));border:1px solid rgba(20,184,166,.2);border-radius:var(--r-xl);padding:26px;box-shadow:var(--sh-card)}
+.reportTop{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24px;gap:16px;flex-wrap:wrap}
+.reportBadge{font-size:10.5px;font-weight:800;color:var(--teal);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px}
+.reportName{font-size:20px;font-weight:900;margin-bottom:4px}
+.reportPeriod{font-size:13px;color:var(--t1);font-weight:600}
+.adherBadge{padding:6px 16px;border-radius:var(--r-full);font-size:13px;font-weight:800;border:1px solid;white-space:nowrap;align-self:flex-start}
+
+.statsRow{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:24px}
+.statChip{background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:var(--r-md);padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center}
+
+.narrative{background:rgba(123,47,190,.08);border:1px solid rgba(123,47,190,.2);border-radius:var(--r-md);padding:18px 20px;margin-bottom:16px}
+.narrativeLabel{font-size:10.5px;font-weight:800;color:var(--violet-lt);letter-spacing:1px;text-transform:uppercase;margin-bottom:10px}
+.narrativeText{font-size:14.5px;line-height:1.8;color:var(--t0)}
+
+.emailNote{font-size:12.5px;color:var(--t2);font-weight:700;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:var(--r-md);padding:10px 14px}
+
+.histTitle{font-size:11px;font-weight:800;color:var(--t2);text-transform:uppercase;letter-spacing:1px;margin-bottom:18px}
+.table{width:100%;border-collapse:collapse}
+.table th{font-size:10.5px;font-weight:800;color:var(--t2);text-transform:uppercase;letter-spacing:.7px;padding:0 16px 14px;text-align:left}
+.table td{padding:13px 16px;border-top:1px solid var(--border);font-size:13.5px;color:var(--t1);font-weight:600}
+.table tr:hover td{background:rgba(255,255,255,.02)}
+
+.empty{background:var(--s1);border:1px solid var(--border);border-radius:var(--r-lg);padding:70px;text-align:center}
+.empty span{font-size:52px;display:block;margin-bottom:16px}
+.empty h3{font-size:22px;font-weight:900;margin-bottom:10px}
+.empty p{color:var(--t1);font-size:14.5px;max-width:320px;margin:0 auto}
+@media(max-width:700px){.statsRow{grid-template-columns:repeat(3,1fr)}}

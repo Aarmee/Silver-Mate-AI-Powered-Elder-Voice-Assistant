@@ -8,28 +8,39 @@ class Settings(BaseSettings):
 
     # ── JWT ───────────────────────────────────────────────────────────────────
     SECRET_KEY: str = "CHANGE_THIS_TO_A_RANDOM_64_CHAR_STRING_BEFORE_DEPLOYMENT"
-    ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
+    ALGORITHM:  str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7
 
     # ── CORS ──────────────────────────────────────────────────────────────────
     ALLOWED_ORIGINS: List[str] = [
         "http://localhost:3000",
         "http://localhost:5173",
-        "http://10.0.2.2:3000",      # Android emulator
-        "http://10.0.2.2:8000",      # Android emulator backend
-        "http://10.150.209.74:3000", # Real device (update with your IP)
-        "http://10.150.209.74:8000", # Real device backend
-        "http://192.168.*",          # Allow all local network IPs
+        "http://127.0.0.1:3000",
+        "http://10.0.2.2:3000",
+        "http://10.125.8.86:3000",
+        "http://10.125.8.86:8000",
     ]
 
     # ── AI API Keys ───────────────────────────────────────────────────────────
-    GEMINI_API_KEY: str = ""
-    GROQ_API_KEY: str = ""
-    OPENAI_API_KEY: str = ""
+    GEMINI_API_KEY:  str = ""
+    GROQ_API_KEY:    str = ""
+    OPENAI_API_KEY:  str = ""
+    SARVAM_API_KEY:  str = ""   # dashboard.sarvam.ai — best for Indian languages
+
+    # ── Email / SMTP ──────────────────────────────────────────────────────────
+    SMTP_HOST:     str  = "smtp.gmail.com"
+    SMTP_PORT:     int  = 587
+    SMTP_USER:     str  = ""
+    SMTP_PASSWORD: str  = ""
+    EMAIL_FROM:    str  = "SilverMate <noreply@silvermate.app>"
+    EMAIL_ENABLED: bool = False
+
+    # ── Reports ───────────────────────────────────────────────────────────────
+    REPORTS_DIR: str = "reports_pdf"
 
     # ── App ───────────────────────────────────────────────────────────────────
-    APP_NAME: str = "Silver-Mate"
-    DEBUG: bool = True
+    APP_NAME: str  = "Silver-Mate"
+    DEBUG:    bool = True
 
     class Config:
         env_file = ".env"

@@ -1,0 +1,5 @@
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}
+.tab{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:var(--r-md);border:1px solid var(--border-md);background:rgba(255,255,255,.04);color:var(--t1);font-family:'Nunito',sans-serif;font-size:13.5px;font-weight:700;cursor:pointer;transition:all .18s}
+.tab:hover{color:var(--t0);background:rgba(255,255,255,.08)}
+.active{background:linear-gradient(135deg,var(--violet),#4A1280)!important;border-color:var(--violet)!important;color:#fff!important;box-shadow:var(--sh-violet)}
+.av{width:24px;height:24px;border-radius:7px;background:rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;flex-shrink:0}

@@ -1,11 +1,9 @@
-// ── Login Screen ─────────────────────────────────────────────────────────────
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
-import '../providers/elder_provider.dart';
-import '../config/app_theme.dart';
-import 'register_screen.dart';
-import 'elder_select_screen.dart';
+import '../models/elder.dart';
+import '../widgets/app_theme.dart';
+import 'main_shell.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -13,33 +11,48 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
-  final _emailCtrl = TextEditingController();
-  final _passCtrl  = TextEditingController();
+class _LoginScreenState extends State<LoginScreen>
+    with SingleTickerProviderStateMixin {
+  final _userCtrl = TextEditingController();
+  final _passCtrl = TextEditingController();
   bool    _loading = false;
   bool    _showPw  = false;
   String? _error;
 
+  late AnimationController _fadeCtrl;
+  late Animation<double>   _fade;
+
+  @override
+  void initState() {
+    super.initState();
+    _fadeCtrl = AnimationController(vsync: this,
+      duration: const Duration(milliseconds: 600));
+    _fade = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
+    Future.delayed(const Duration(milliseconds: 100), _fadeCtrl.forward);
+  }
+
   Future<void> _login() async {
-    final email = _emailCtrl.text.trim();
-    final pass  = _passCtrl.text;
-    if (email.isEmpty || pass.isEmpty) {
-      setState(() => _error = 'Please fill in all fields'); return;
-    }
-    if (!email.contains('@')) {
-      setState(() => _error = 'Enter a valid email address'); return;
+    FocusScope.of(context).unfocus();
+    final user = _userCtrl.text.trim();
+    final pass = _passCtrl.text;
+    if (user.isEmpty || pass.isEmpty) {
+      setState(() => _error = 'Please enter your username and password');
+      return;
     }
     setState(() { _loading = true; _error = null; });
     try {
-      await context.read<AuthProvider>().login(email, pass);
+      await context.read<AuthProvider>().elderLogin(user, pass);
       if (!mounted) return;
-      await context.read<ElderProvider>().loadElders(
-          context.read<AuthProvider>().token!);
-      if (!mounted) return;
+      final auth = context.read<AuthProvider>();
+      final elder = Elder(
+        id: auth.elderId!, name: auth.elderName ?? 'Elder',
+        language: auth.elderLang ?? 'hi', isActive: true,
+        caregiverId: auth.caregiverId);
       Navigator.pushReplacement(context,
-          MaterialPageRoute(builder: (_) => const ElderSelectScreen()));
+        MaterialPageRoute(builder: (_) => MainShell(elder: elder)));
     } catch (e) {
-      setState(() => _error = e.toString().replaceAll('Exception: ', ''));
+      setState(() =>
+        _error = e.toString().replaceAll('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -47,243 +60,175 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.of(context).size;
     return Scaffold(
       body: Container(
-        decoration: AppTheme.lightGradientDecoration,
-        child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 40),
-                
-                // Modern Logo
-                Center(
-                  child: Container(
-                    width: 100,
-                    height: 100,
-                    decoration: BoxDecoration(
-                      gradient: AppTheme.primaryGradient,
-                      shape: BoxShape.circle,
-                      boxShadow: AppTheme.buttonShadow,
-                    ),
-                    child: const Icon(
-                      Icons.favorite_rounded,
-                      color: Colors.white,
-                      size: 50,
-                    ),
-                  ),
-                ),
-                
-                const SizedBox(height: 32),
-                
-                // Welcome Text
-                Text(
-                  'Welcome back',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                    color: AppTheme.textDark,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                
-                const SizedBox(height: 8),
-                
-                Text(
-                  'Your wellness partner is waiting for you',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: AppTheme.textLight,
-                  ),
-                ),
-                
-                const SizedBox(height: 48),
-                
-                // Login Form Card
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: AppTheme.white,
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: AppTheme.cardShadow,
-                  ),
-                  child: Column(
-                    children: [
-                      // Email Field
-                      TextField(
-                        controller: _emailCtrl,
-                        keyboardType: TextInputType.emailAddress,
-                        style: const TextStyle(color: AppTheme.textDark),
-                        decoration: InputDecoration(
-                          labelText: 'Email address',
-                          prefixIcon: const Icon(Icons.email_outlined),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                      
-                      const SizedBox(height: 16),
-                      
-                      // Password Field
-                      TextField(
-                        controller: _passCtrl,
-                        obscureText: !_showPw,
-                        style: const TextStyle(color: AppTheme.textDark),
-                        onSubmitted: (_) => _login(),
-                        decoration: InputDecoration(
-                          labelText: 'Password',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              _showPw ? Icons.visibility_off : Icons.visibility,
-                              color: AppTheme.textLight,
-                            ),
-                            onPressed: () => setState(() => _showPw = !_showPw),
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                      
-                      const SizedBox(height: 24),
-                      
-                      // Error Message
-                      if (_error != null) ...[
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppTheme.error.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppTheme.error.withOpacity(0.3)),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.error_outline, color: AppTheme.error, size: 20),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  _error!,
-                                  style: const TextStyle(color: AppTheme.error),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                      
-                      // Login Button
-                      SizedBox(
-                        width: double.infinity,
-                        height: 56,
-                        child: ElevatedButton(
-                          onPressed: _loading ? null : _login,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.primaryTeal,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            elevation: 2,
-                          ),
-                          child: _loading
-                              ? const SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: const [
-                                    Icon(Icons.login_rounded),
-                                    SizedBox(width: 8),
-                                    Text(
-                                      'Sign In',
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                
-                const SizedBox(height: 32),
-                
-                // Divider
-                Row(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF0A0714), Color(0xFF130E28)],
+            begin: Alignment.topCenter, end: Alignment.bottomCenter)),
+        child: Stack(children: [
+          // Glow blobs
+          Positioned(top: -60, right: -60,
+            child: _blob(220, AppColors.violet.withOpacity(0.18))),
+          Positioned(bottom: size.height * 0.15, left: -80,
+            child: _blob(180, AppColors.amber.withOpacity(0.10))),
+
+          SafeArea(
+            child: FadeTransition(
+              opacity: _fade,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 28, vertical: 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Expanded(child: Divider(color: AppTheme.mediumGray)),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(
-                        "New to Silver-Mate?",
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppTheme.textLight,
-                        ),
-                      ),
+                    const SizedBox(height: 36),
+
+                    // ── Logo ────────────────────────────────────────────────
+                    Center(child: Stack(alignment: Alignment.center,
+                      children: [
+                        Container(width: 110, height: 110,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            boxShadow: [BoxShadow(
+                              color: AppColors.violet.withOpacity(0.5),
+                              blurRadius: 50, spreadRadius: 5)])),
+                        Container(width: 96, height: 96,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              colors: [Color(0xFF9B4DCA), Color(0xFF5B1A9E)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight))),
+                        Container(width: 72, height: 72,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppColors.surface0,
+                            border: Border.all(
+                              color: Colors.white.withOpacity(0.06))),
+                          child: const Icon(Icons.favorite_rounded,
+                            color: AppColors.violetLt, size: 36)),
+                      ],
+                    )),
+                    const SizedBox(height: 24),
+
+                    const Text('Silver-Mate',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: AppColors.textHi,
+                        fontSize: 32,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.3)),
+                    const SizedBox(height: 6),
+                    const Text('Sign in to continue',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: AppColors.textMd, fontSize: 16)),
+                    const SizedBox(height: 44),
+
+                    // ── Credential hint box ──────────────────────────────────
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface1,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppColors.amber.withOpacity(0.3))),
+                      child: Row(children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppColors.amber.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(10)),
+                          child: const Icon(Icons.info_outline_rounded,
+                            color: AppColors.amberLt, size: 20)),
+                        const SizedBox(width: 12),
+                        const Expanded(child: Text(
+                          'Use the username & password sent to your caregiver by email.',
+                          style: TextStyle(
+                            color: AppColors.textMd,
+                            fontSize: 13, height: 1.5))),
+                      ]),
                     ),
-                    const Expanded(child: Divider(color: AppTheme.mediumGray)),
+                    const SizedBox(height: 28),
+
+                    // ── Username ─────────────────────────────────────────────
+                    SmField(
+                      controller: _userCtrl,
+                      label: 'Username',
+                      icon: Icons.person_outline_rounded,
+                      hint: 'e.g. ramesh1234',
+                    ),
+                    const SizedBox(height: 16),
+
+                    // ── Password ─────────────────────────────────────────────
+                    SmField(
+                      controller: _passCtrl,
+                      label: 'Password',
+                      icon: Icons.lock_outline_rounded,
+                      obscure: !_showPw,
+                      onSubmitted: (_) => _login(),
+                      suffix: IconButton(
+                        icon: Icon(
+                          _showPw
+                            ? Icons.visibility_off_rounded
+                            : Icons.visibility_rounded,
+                          color: AppColors.textLo, size: 22),
+                        onPressed: () =>
+                          setState(() => _showPw = !_showPw)),
+                    ),
+                    const SizedBox(height: 24),
+
+                    if (_error != null) ...[
+                      SmErrorBanner(_error!),
+                      const SizedBox(height: 20),
+                    ],
+
+                    // ── Sign in button ────────────────────────────────────────
+                    SmPrimaryButton(
+                      label: 'Sign In',
+                      icon: Icons.login_rounded,
+                      loading: _loading,
+                      onTap: _login,
+                    ),
+                    const SizedBox(height: 40),
+
+                    // Help text
+                    Center(child: Column(children: [
+                      const Text('Forgot credentials?',
+                        style: TextStyle(
+                          color: AppColors.textMd, fontSize: 14)),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Ask your caregiver to check their email\nor generate new credentials from the dashboard.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: AppColors.textLo,
+                          fontSize: 13, height: 1.5)),
+                    ])),
+                    const SizedBox(height: 24),
                   ],
                 ),
-                
-                const SizedBox(height: 24),
-                
-                // Register Button
-                SizedBox(
-                  width: double.infinity,
-                  height: 56,
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const RegisterScreen()),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTheme.primaryTeal,
-                      side: const BorderSide(color: AppTheme.primaryTeal, width: 2),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Icon(Icons.person_add_outlined),
-                        SizedBox(width: 8),
-                        Text(
-                          'Create Account',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                
-                const SizedBox(height: 20),
-              ],
+              ),
             ),
           ),
-        ),
+        ]),
       ),
     );
   }
 
+  Widget _blob(double size, Color color) => Container(
+    width: size, height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: color,
+      boxShadow: [BoxShadow(color: color, blurRadius: size * 0.8)]));
+
   @override
-  void dispose() { 
-    _emailCtrl.dispose(); 
-    _passCtrl.dispose(); 
-    super.dispose(); 
+  void dispose() {
+    _userCtrl.dispose(); _passCtrl.dispose();
+    _fadeCtrl.dispose();
+    super.dispose();
   }
 }

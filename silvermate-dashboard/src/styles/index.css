@@ -1,0 +1,99 @@
+/* ── Reset ───────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body, #root { height: 100%; }
+
+/* ── Tokens ──────────────────────────────────────────────────────────────── */
+:root {
+  /* Backgrounds — matches Flutter AppColors exactly */
+  --bg:       #0D0B1A;
+  --s0:       #120F24;
+  --s1:       #1C1638;
+  --s2:       #261E4A;
+  --s3:       #32295C;
+
+  /* Violet brand */
+  --violet:   #7B2FBE;
+  --violet-md:#9B4DCA;
+  --violet-lt:#B57BFF;
+  --violet-xl:#D4ADFF;
+
+  /* Amber / Gold — CTA */
+  --amber:    #E8A020;
+  --amber-lt: #F5B83D;
+  --amber-dk: #B57A10;
+
+  /* Status */
+  --green:    #22C55E;
+  --green-dk: #166534;
+  --rose:     #F43F5E;
+  --teal:     #14B8A6;
+
+  /* Text */
+  --t0: #F0EEFF;
+  --t1: #9C94C0;
+  --t2: #4E4870;
+
+  /* Borders */
+  --border:   rgba(255,255,255,0.08);
+  --border-md:rgba(255,255,255,0.14);
+
+  /* Radii */
+  --r-sm:  8px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 24px;
+  --r-full:9999px;
+
+  /* Shadows */
+  --sh-violet:0 8px 32px rgba(123,47,190,0.45);
+  --sh-amber: 0 8px 28px rgba(232,160,32,0.40);
+  --sh-card:  0 4px 24px rgba(0,0,0,0.40);
+}
+
+/* ── Base ────────────────────────────────────────────────────────────────── */
+body {
+  font-family: 'Nunito', sans-serif;
+  background: var(--bg);
+  color: var(--t0);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+a { text-decoration: none; color: inherit; }
+button, input, select, textarea { font-family: 'Nunito', sans-serif; }
+select option { background: var(--s2); }
+
+/* ── Scrollbar ───────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(123,47,190,0.35); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(123,47,190,0.55); }
+
+/* ── Animations ──────────────────────────────────────────────────────────── */
+@keyframes fadeIn  { from{opacity:0}               to{opacity:1} }
+@keyframes slideUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+@keyframes scaleIn { from{opacity:0;transform:scale(0.94)}      to{opacity:1;transform:scale(1)} }
+@keyframes spin    { to{transform:rotate(360deg)} }
+@keyframes pulse   { 0%,100%{opacity:1} 50%{opacity:.5} }
+@keyframes shimmer { from{background-position:-700px 0} to{background-position:700px 0} }
+
+.fade-in  { animation:fadeIn  0.28s ease both; }
+.slide-up { animation:slideUp 0.36s ease both; }
+.scale-in { animation:scaleIn 0.22s ease both; }
+.d1{animation-delay:.06s}.d2{animation-delay:.12s}.d3{animation-delay:.18s}.d4{animation-delay:.24s}.d5{animation-delay:.30s}
+
+/* Skeleton loader */
+.skel {
+  background: linear-gradient(90deg,var(--s1) 25%,var(--s2) 50%,var(--s1) 75%);
+  background-size:1400px 100%;
+  animation:shimmer 1.8s linear infinite;
+  border-radius:var(--r-md);
+}
+
+/* Recharts overrides */
+.recharts-default-tooltip {
+  background:var(--s2)!important; border:1px solid var(--border-md)!important;
+  border-radius:var(--r-md)!important; font-family:'Nunito',sans-serif!important;
+  font-size:13px!important; color:var(--t0)!important;
+}
+.recharts-tooltip-label{color:var(--t1)!important;font-weight:700!important;}
