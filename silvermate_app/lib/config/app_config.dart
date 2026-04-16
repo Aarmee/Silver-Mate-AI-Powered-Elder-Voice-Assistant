@@ -1,6 +1,5 @@
 class AppConfig {
-  // Emulator : http://10.0.2.2:8000
-  // Real phone: run get_pc_ip.ps1 to find your PC's current WiFi IP
+  // Local backend URL - use your computer's IP when testing on same network
   static const String baseUrl = 'http://10.85.22.74:8000';
 
   static const String elderTokenKey    = 'sm_elder_token';
