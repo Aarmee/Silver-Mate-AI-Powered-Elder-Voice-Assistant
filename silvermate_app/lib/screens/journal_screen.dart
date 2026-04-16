@@ -371,9 +371,7 @@ class _JournalScreenState extends State<JournalScreen>
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: Container(
-        decoration: const BoxDecoration(gradient: LinearGradient(
-            colors: [Color(0xFF0A0714), Color(0xFF130E28)],
-            begin: Alignment.topCenter, end: Alignment.bottomCenter)),
+        color: AppColors.bg,
         child: SafeArea(child: Column(children: [
           _appBar(),
           Expanded(child: _messages.isEmpty
@@ -392,46 +390,49 @@ class _JournalScreenState extends State<JournalScreen>
     );
   }
 
-  // ── App bar ────────────────────────────────────────────────────────────────
-  Widget _appBar() => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+  Widget _appBar() => Container(
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        colors: [Color(0xFF0D9488), Color(0xFF14B8A6)],
+        begin: Alignment.topLeft, end: Alignment.bottomRight),
+    ),
     child: Row(children: [
       GestureDetector(
         onTap: () { TtsService.stop(); Navigator.pop(context); },
         child: Container(width: 42, height: 42,
-          decoration: BoxDecoration(color: AppColors.surface1,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border)),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.2),
+            borderRadius: BorderRadius.circular(12)),
           child: const Icon(Icons.arrow_back_ios_new_rounded,
-            color: AppColors.textHi, size: 17))),
+            color: Colors.white, size: 17))),
       const SizedBox(width: 12),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Talk to Assistant',
-          style: TextStyle(color: AppColors.textHi, fontSize: 17, fontWeight: FontWeight.w800)),
+          style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
         Text('${widget.elder.name} · ${widget.elder.languageName}',
-          style: const TextStyle(color: AppColors.textMd, fontSize: 12)),
+          style: const TextStyle(color: Colors.white70, fontSize: 12)),
       ])),
       if (_ttsSpeaking)
         Container(
           margin: const EdgeInsets.only(right: 8),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: AppColors.teal.withOpacity(0.15),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppColors.teal.withOpacity(0.4))),
+            color: Colors.white.withOpacity(0.2),
+            borderRadius: BorderRadius.circular(20)),
           child: const Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.volume_up_rounded, color: AppColors.teal, size: 13),
+            Icon(Icons.volume_up_rounded, color: Colors.white, size: 13),
             SizedBox(width: 4),
             Text('Speaking', style: TextStyle(
-              color: AppColors.teal, fontSize: 11, fontWeight: FontWeight.w800)),
+              color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
           ])),
       GestureDetector(
         onTap: () async { await TtsService.stop(); await _greet(); },
         child: Container(width: 40, height: 40,
-          decoration: BoxDecoration(color: AppColors.surface1,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.border)),
-          child: const Icon(Icons.refresh_rounded, color: AppColors.textMd, size: 18))),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.2),
+            borderRadius: BorderRadius.circular(10)),
+          child: const Icon(Icons.refresh_rounded, color: Colors.white, size: 18))),
     ]),
   );
 
@@ -473,14 +474,15 @@ class _JournalScreenState extends State<JournalScreen>
     ]),
   );
 
-  // ── Mic bar ────────────────────────────────────────────────────────────────
   Widget _micBar() => Container(
     padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
     decoration: BoxDecoration(
       color: AppColors.surface0,
-      border: const Border(top: BorderSide(color: AppColors.border))),
+      border: const Border(top: BorderSide(color: AppColors.border)),
+      boxShadow: [BoxShadow(
+        color: AppColors.teal.withOpacity(0.06),
+        blurRadius: 12, offset: const Offset(0, -4))]),
     child: Row(children: [
-      // Instructions
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(
           _ttsSpeaking  ? '🔊 AI is speaking...'
@@ -502,8 +504,6 @@ class _JournalScreenState extends State<JournalScreen>
           style: const TextStyle(
             color: AppColors.textLo, fontSize: 11, fontWeight: FontWeight.w600)),
       ])),
-
-      // Mic / Stop button
       GestureDetector(
         onTap: _onMicTap,
         child: AnimatedBuilder(
@@ -516,18 +516,18 @@ class _JournalScreenState extends State<JournalScreen>
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: _ttsSpeaking
-                ? const LinearGradient(colors: [Color(0xFF4B5563), Color(0xFF374151)])
+                ? const LinearGradient(colors: [Color(0xFF94A3B8), Color(0xFF64748B)])
                 : _thinking
-                  ? const LinearGradient(colors: [AppColors.surface2, AppColors.surface3])
+                  ? LinearGradient(colors: [AppColors.surface2, AppColors.surface3])
                   : _listening
                     ? AppGradients.green
-                    : AppGradients.amber,
+                    : AppGradients.teal,
               boxShadow: [BoxShadow(
                 color: (_listening
                   ? AppColors.green
                   : _ttsSpeaking || _thinking
                     ? Colors.transparent
-                    : AppColors.amber).withOpacity(0.5),
+                    : AppColors.teal).withOpacity(0.4),
                 blurRadius: _listening ? 36 : 18,
                 spreadRadius: _listening ? 5 : 0)]),
             child: _thinking
@@ -535,7 +535,7 @@ class _JournalScreenState extends State<JournalScreen>
                   child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3))
               : Icon(
                   _listening ? Icons.stop_rounded : Icons.mic_rounded,
-                  color: _ttsSpeaking ? Colors.white38 : Colors.white,
+                  color: _ttsSpeaking ? Colors.white60 : Colors.white,
                   size: _listening ? 36 : 32)))),
     ]),
   );
@@ -546,10 +546,10 @@ class _JournalScreenState extends State<JournalScreen>
     child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
       Container(width: 90, height: 90,
         decoration: BoxDecoration(
-          color: AppColors.surface1, shape: BoxShape.circle,
-          border: Border.all(color: AppColors.border)),
+          color: AppColors.tealXLight, shape: BoxShape.circle,
+          border: Border.all(color: AppColors.borderTeal)),
         child: const Icon(Icons.chat_bubble_outline_rounded,
-          color: AppColors.violetLt, size: 44)),
+          color: AppColors.teal, size: 44)),
       const SizedBox(height: 20),
       const Text('Starting conversation...',
         style: TextStyle(color: AppColors.textHi,
@@ -564,6 +564,8 @@ class _JournalScreenState extends State<JournalScreen>
 
   @override
   void dispose() {
+    // Fire-and-forget: summarize this session when elder closes
+    _summarizeSession();
     _speech.stop();
     TtsService.stop();
     TtsService.onStart    = null;
@@ -571,6 +573,24 @@ class _JournalScreenState extends State<JournalScreen>
     _pulse.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  // Collect full conversation and send for summarization
+  void _summarizeSession() {
+    if (_messages.isEmpty) return;
+    // Build full conversation: elder + AI turns
+    final conversation = _messages
+        .where((m) => m.intent != 'GREETING' && m.intent != 'ERROR')
+        .map((m) => '${m.isElder ? widget.elder.name : "AI"}: ${m.text}')
+        .toList();
+    if (conversation.isEmpty) return;
+    // Fire and forget
+    ApiService.summarizeJournalSession(
+      elderId:      widget.elder.id,
+      messages:     conversation,
+      language:     widget.elder.language,
+      elderName:    widget.elder.name,
+    ).catchError((e) => debugPrint('summarize failed: $e'));
   }
 }
 
@@ -603,14 +623,14 @@ class _Bubble extends StatelessWidget {
           Flexible(child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
             decoration: BoxDecoration(
-              gradient: isElder ? AppGradients.violet : null,
-              color:    isElder ? null : AppColors.surface1,
+              gradient: isElder ? AppGradients.teal : null,
+              color:    isElder ? null : AppColors.surface0,
               borderRadius: BorderRadius.only(
                 topLeft:     const Radius.circular(18),
                 topRight:    const Radius.circular(18),
                 bottomLeft:  Radius.circular(isElder ? 18 : 4),
                 bottomRight: Radius.circular(isElder ? 4  : 18)),
-              border: isElder ? null : Border.all(color: c.withOpacity(0.25))),
+              border: isElder ? null : Border.all(color: c.withOpacity(0.3))),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (!isElder
                   && msg.intent != null

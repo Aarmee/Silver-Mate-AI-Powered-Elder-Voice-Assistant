@@ -26,7 +26,7 @@ class _LoginScreenState extends State<LoginScreen>
   void initState() {
     super.initState();
     _fadeCtrl = AnimationController(vsync: this,
-      duration: const Duration(milliseconds: 600));
+      duration: const Duration(milliseconds: 700));
     _fade = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
     Future.delayed(const Duration(milliseconds: 100), _fadeCtrl.forward);
   }
@@ -51,8 +51,7 @@ class _LoginScreenState extends State<LoginScreen>
       Navigator.pushReplacement(context,
         MaterialPageRoute(builder: (_) => MainShell(elder: elder)));
     } catch (e) {
-      setState(() =>
-        _error = e.toString().replaceAll('Exception: ', ''));
+      setState(() => _error = e.toString().replaceAll('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -60,175 +59,155 @@ class _LoginScreenState extends State<LoginScreen>
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF0A0714), Color(0xFF130E28)],
-            begin: Alignment.topCenter, end: Alignment.bottomCenter)),
-        child: Stack(children: [
-          // Glow blobs
-          Positioned(top: -60, right: -60,
-            child: _blob(220, AppColors.violet.withOpacity(0.18))),
-          Positioned(bottom: size.height * 0.15, left: -80,
-            child: _blob(180, AppColors.amber.withOpacity(0.10))),
+      backgroundColor: Colors.white,
+      body: Stack(children: [
 
-          SafeArea(
-            child: FadeTransition(
-              opacity: _fade,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 28, vertical: 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 36),
+        // ── Teal accent top bar ───────────────────────────────────────────
+        Positioned(top: 0, left: 0, right: 0,
+          child: Container(height: 4,
+            decoration: const BoxDecoration(gradient: AppGradients.teal))),
 
-                    // ── Logo ────────────────────────────────────────────────
-                    Center(child: Stack(alignment: Alignment.center,
-                      children: [
-                        Container(width: 110, height: 110,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            boxShadow: [BoxShadow(
-                              color: AppColors.violet.withOpacity(0.5),
-                              blurRadius: 50, spreadRadius: 5)])),
-                        Container(width: 96, height: 96,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(
-                              colors: [Color(0xFF9B4DCA), Color(0xFF5B1A9E)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight))),
-                        Container(width: 72, height: 72,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: AppColors.surface0,
-                            border: Border.all(
-                              color: Colors.white.withOpacity(0.06))),
-                          child: const Icon(Icons.favorite_rounded,
-                            color: AppColors.violetLt, size: 36)),
-                      ],
-                    )),
-                    const SizedBox(height: 24),
+        // ── Soft background blobs ─────────────────────────────────────────
+        Positioned(top: -30, right: -30,
+          child: Container(width: 180, height: 180,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.teal.withOpacity(0.07)))),
+        Positioned(bottom: 60, left: -50,
+          child: Container(width: 140, height: 140,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.tealLight.withOpacity(0.10)))),
 
-                    const Text('Silver-Mate',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: AppColors.textHi,
-                        fontSize: 32,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.3)),
-                    const SizedBox(height: 6),
-                    const Text('Sign in to continue',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: AppColors.textMd, fontSize: 16)),
-                    const SizedBox(height: 44),
+        SafeArea(
+          child: FadeTransition(
+            opacity: _fade,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 32),
 
-                    // ── Credential hint box ──────────────────────────────────
-                    Container(
-                      padding: const EdgeInsets.all(16),
+                  // ── Logo ─────────────────────────────────────────────────
+                  Center(
+                    child: Container(
+                      width: 100, height: 100,
                       decoration: BoxDecoration(
-                        color: AppColors.surface1,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: AppColors.amber.withOpacity(0.3))),
-                      child: Row(children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppColors.amber.withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(10)),
-                          child: const Icon(Icons.info_outline_rounded,
-                            color: AppColors.amberLt, size: 20)),
-                        const SizedBox(width: 12),
-                        const Expanded(child: Text(
-                          'Use the username & password sent to your caregiver by email.',
-                          style: TextStyle(
-                            color: AppColors.textMd,
-                            fontSize: 13, height: 1.5))),
-                      ]),
+                        shape: BoxShape.circle,
+                        gradient: AppGradients.teal,
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.teal.withOpacity(0.3),
+                            blurRadius: 30, spreadRadius: 4),
+                        ],
+                      ),
+                      child: const Center(
+                        child: Text('👴', style: TextStyle(fontSize: 46)),
+                      ),
                     ),
-                    const SizedBox(height: 28),
+                  ),
+                  const SizedBox(height: 20),
 
-                    // ── Username ─────────────────────────────────────────────
-                    SmField(
-                      controller: _userCtrl,
-                      label: 'Username',
-                      icon: Icons.person_outline_rounded,
-                      hint: 'e.g. ramesh1234',
-                    ),
-                    const SizedBox(height: 16),
+                  const Text('Silver-Mate',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textHi, fontSize: 32,
+                      fontWeight: FontWeight.w900, letterSpacing: -0.3)),
+                  const SizedBox(height: 6),
+                  const Text('Sign in to continue',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.textMd, fontSize: 16)),
+                  const SizedBox(height: 40),
 
-                    // ── Password ─────────────────────────────────────────────
-                    SmField(
-                      controller: _passCtrl,
-                      label: 'Password',
-                      icon: Icons.lock_outline_rounded,
-                      obscure: !_showPw,
-                      onSubmitted: (_) => _login(),
-                      suffix: IconButton(
-                        icon: Icon(
-                          _showPw
-                            ? Icons.visibility_off_rounded
-                            : Icons.visibility_rounded,
-                          color: AppColors.textLo, size: 22),
-                        onPressed: () =>
-                          setState(() => _showPw = !_showPw)),
-                    ),
-                    const SizedBox(height: 24),
-
-                    if (_error != null) ...[
-                      SmErrorBanner(_error!),
-                      const SizedBox(height: 20),
-                    ],
-
-                    // ── Sign in button ────────────────────────────────────────
-                    SmPrimaryButton(
-                      label: 'Sign In',
-                      icon: Icons.login_rounded,
-                      loading: _loading,
-                      onTap: _login,
-                    ),
-                    const SizedBox(height: 40),
-
-                    // Help text
-                    Center(child: Column(children: [
-                      const Text('Forgot credentials?',
+                  // ── Info card ─────────────────────────────────────────────
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.tealXLight,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.borderTeal)),
+                    child: Row(children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppColors.teal.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(10)),
+                        child: const Icon(Icons.info_outline_rounded,
+                          color: AppColors.tealDark, size: 20)),
+                      const SizedBox(width: 12),
+                      const Expanded(child: Text(
+                        'Use the username & password sent to your caregiver by email.',
                         style: TextStyle(
-                          color: AppColors.textMd, fontSize: 14)),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Ask your caregiver to check their email\nor generate new credentials from the dashboard.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: AppColors.textLo,
-                          fontSize: 13, height: 1.5)),
-                    ])),
-                    const SizedBox(height: 24),
+                          color: AppColors.tealDark,
+                          fontSize: 13, height: 1.5))),
+                    ]),
+                  ),
+                  const SizedBox(height: 28),
+
+                  // ── Username ──────────────────────────────────────────────
+                  SmField(
+                    controller: _userCtrl,
+                    label: 'Username',
+                    icon: Icons.person_outline_rounded,
+                    hint: 'e.g. ramesh1234',
+                  ),
+                  const SizedBox(height: 16),
+
+                  // ── Password ──────────────────────────────────────────────
+                  SmField(
+                    controller: _passCtrl,
+                    label: 'Password',
+                    icon: Icons.lock_outline_rounded,
+                    obscure: !_showPw,
+                    onSubmitted: (_) => _login(),
+                    suffix: IconButton(
+                      icon: Icon(
+                        _showPw ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                        color: AppColors.textLo, size: 22),
+                      onPressed: () => setState(() => _showPw = !_showPw)),
+                  ),
+                  const SizedBox(height: 24),
+
+                  if (_error != null) ...[
+                    SmErrorBanner(_error!),
+                    const SizedBox(height: 20),
                   ],
-                ),
+
+                  // ── Sign in button ────────────────────────────────────────
+                  SmPrimaryButton(
+                    label: 'Sign In',
+                    icon: Icons.login_rounded,
+                    loading: _loading,
+                    onTap: _login,
+                  ),
+                  const SizedBox(height: 36),
+
+                  // ── Help text ─────────────────────────────────────────────
+                  Center(child: Column(children: [
+                    const Text('Forgot credentials?',
+                      style: TextStyle(color: AppColors.textMd, fontSize: 14)),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Ask your caregiver to check their email\nor generate new credentials from the dashboard.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: AppColors.textLo, fontSize: 13, height: 1.5)),
+                  ])),
+                  const SizedBox(height: 24),
+                ],
               ),
             ),
           ),
-        ]),
-      ),
+        ),
+      ]),
     );
   }
 
-  Widget _blob(double size, Color color) => Container(
-    width: size, height: size,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      color: color,
-      boxShadow: [BoxShadow(color: color, blurRadius: size * 0.8)]));
-
   @override
   void dispose() {
-    _userCtrl.dispose(); _passCtrl.dispose();
-    _fadeCtrl.dispose();
+    _userCtrl.dispose(); _passCtrl.dispose(); _fadeCtrl.dispose();
     super.dispose();
   }
 }

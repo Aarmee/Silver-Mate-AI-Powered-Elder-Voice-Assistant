@@ -37,19 +37,24 @@ class _RemindersTabState extends State<RemindersTab> {
     final done = _taken.length + _missed.length;
 
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF0A0714), Color(0xFF130E28)],
-          begin: Alignment.topCenter, end: Alignment.bottomCenter)),
+      color: AppColors.bg,
       child: SafeArea(
         child: p.loading
           ? const Center(child: CircularProgressIndicator(
-              color: AppColors.violetMd, strokeWidth: 3))
+              color: AppColors.teal, strokeWidth: 3))
           : CustomScrollView(slivers: [
 
             // ── Header ────────────────────────────────────────────────────
-            SliverToBoxAdapter(child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+            SliverToBoxAdapter(child: Container(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF0D9488), Color(0xFF14B8A6)],
+                  begin: Alignment.topLeft, end: Alignment.bottomRight),
+                borderRadius: BorderRadius.only(
+                  bottomLeft: Radius.circular(28),
+                  bottomRight: Radius.circular(28)),
+              ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -57,15 +62,15 @@ class _RemindersTabState extends State<RemindersTab> {
                     children: [
                       const Text("Today's Medicines",
                         style: TextStyle(
-                          color: AppColors.textHi,
-                          fontSize: 26, fontWeight: FontWeight.w900)),
+                          color: Colors.white,
+                          fontSize: 24, fontWeight: FontWeight.w900)),
                       const SizedBox(height: 4),
                       Text(
                         p.reminders.isEmpty
                           ? 'No reminders scheduled'
                           : 'Completed: $done/${p.reminders.length}',
                         style: const TextStyle(
-                          color: AppColors.textMd, fontSize: 14)),
+                          color: Colors.white70, fontSize: 14)),
                     ]),
                   GestureDetector(
                     onTap: () =>
@@ -73,11 +78,12 @@ class _RemindersTabState extends State<RemindersTab> {
                     child: Container(
                       width: 44, height: 44,
                       decoration: BoxDecoration(
-                        color: AppColors.surface1,
+                        color: Colors.white.withOpacity(0.2),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.border)),
+                        border: Border.all(
+                          color: Colors.white.withOpacity(0.3))),
                       child: const Icon(Icons.refresh_rounded,
-                        color: AppColors.textMd, size: 20))),
+                        color: Colors.white, size: 20))),
                 ],
               ),
             )),
@@ -128,11 +134,11 @@ class _RemindersTabState extends State<RemindersTab> {
       Container(
         width: 100, height: 100,
         decoration: BoxDecoration(
-          color: AppColors.surface1,
+          color: AppColors.tealXLight,
           shape: BoxShape.circle,
-          border: Border.all(color: AppColors.border)),
+          border: Border.all(color: AppColors.borderTeal)),
         child: const Icon(Icons.medication_outlined,
-          color: AppColors.violetLt, size: 50)),
+          color: AppColors.teal, size: 50)),
       const SizedBox(height: 24),
       const Text('No medicines today',
         style: TextStyle(color: AppColors.textHi,
@@ -164,29 +170,30 @@ class _ProgressCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: AppGradients.violet,
+        color: AppColors.tealXLight,
         borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.borderTeal),
         boxShadow: [BoxShadow(
-          color: AppColors.violet.withOpacity(0.4),
-          blurRadius: 24, offset: const Offset(0, 8))]),
+          color: AppColors.teal.withOpacity(0.12),
+          blurRadius: 16, offset: const Offset(0, 6))]),
       child: Column(children: [
         Row(children: [
           Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text("Today's Progress",
-              style: TextStyle(color: Colors.white70, fontSize: 13,
+              style: TextStyle(color: AppColors.tealDark, fontSize: 13,
                 fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
             Text('${(pct * 100).toStringAsFixed(0)}% completed',
-              style: const TextStyle(color: Colors.white,
+              style: const TextStyle(color: AppColors.textHi,
                 fontSize: 24, fontWeight: FontWeight.w900)),
           ])),
           Row(children: [
-            _stat('${taken}', 'Taken', AppColors.teal),
+            _stat('${taken}', 'Taken', AppColors.green),
             const SizedBox(width: 18),
             _stat('${missed}', 'Missed', AppColors.rose),
             const SizedBox(width: 18),
-            _stat('${pending}', 'Left', Colors.white60),
+            _stat('${pending}', 'Left', AppColors.textMd),
           ]),
         ]),
         const SizedBox(height: 14),
@@ -194,7 +201,7 @@ class _ProgressCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           child: LinearProgressIndicator(
             value: pct,
-            backgroundColor: Colors.white.withOpacity(0.15),
+            backgroundColor: AppColors.surface2,
             valueColor: AlwaysStoppedAnimation(color),
             minHeight: 8)),
       ]),
@@ -205,7 +212,7 @@ class _ProgressCard extends StatelessWidget {
     Column(children: [
       Text(val, style: TextStyle(color: color, fontSize: 20,
         fontWeight: FontWeight.w900)),
-      Text(label, style: const TextStyle(color: Colors.white54,
+      Text(label, style: const TextStyle(color: AppColors.textMd,
         fontSize: 11, fontWeight: FontWeight.w600)),
     ]);
 }
@@ -235,13 +242,12 @@ class _ReminderCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        gradient: cardGrad,
+        color: AppColors.surface0,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: statusColor.withOpacity(0.4), width: 1),
+        border: Border.all(color: statusColor.withOpacity(0.3), width: 1.5),
         boxShadow: [BoxShadow(
-          color: statusColor.withOpacity(0.2),
-          blurRadius: 16, offset: const Offset(0, 6))]),
+          color: statusColor.withOpacity(0.08),
+          blurRadius: 12, offset: const Offset(0, 4))]),
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(children: [
@@ -250,24 +256,24 @@ class _ReminderCard extends StatelessWidget {
             Container(
               width: 52, height: 52,
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.12),
+                color: statusColor.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(15)),
-              child: const Icon(Icons.medication_rounded,
-                color: Colors.white, size: 28)),
+              child: Icon(Icons.medication_rounded,
+                color: statusColor, size: 28)),
             const SizedBox(width: 14),
             Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(reminder.medicineName,
-                style: const TextStyle(color: Colors.white,
+                style: const TextStyle(color: AppColors.textHi,
                   fontSize: 19, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
               Row(children: [
                 const Icon(Icons.access_time_rounded,
-                  color: Colors.white60, size: 14),
+                  color: AppColors.textLo, size: 14),
                 const SizedBox(width: 4),
                 Text(reminder.formattedTime,
                   style: const TextStyle(
-                    color: AppColors.amberLt,
+                    color: AppColors.tealDark,
                     fontSize: 15, fontWeight: FontWeight.w700)),
               ]),
             ])),
@@ -278,10 +284,11 @@ class _ReminderCard extends StatelessWidget {
               child: Container(
                 width: 42, height: 42,
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(12)),
+                  color: AppColors.tealXLight,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.borderTeal)),
                 child: const Icon(Icons.volume_up_rounded,
-                  color: Colors.white, size: 22))),
+                  color: AppColors.teal, size: 22))),
           ]),
 
           if (isTaken || isMissed) ...[
@@ -290,24 +297,22 @@ class _ReminderCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(
                 horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(30)),
+                color: statusColor.withOpacity(0.08),
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: statusColor.withOpacity(0.3))),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(
-                  isTaken ? Icons.check_circle_rounded
-                    : Icons.cancel_rounded,
-                  color: Colors.white, size: 18),
+                  isTaken ? Icons.check_circle_rounded : Icons.cancel_rounded,
+                  color: statusColor, size: 18),
                 const SizedBox(width: 8),
                 Text(
-                  isTaken ? '✅  Medicine Taken'
-                    : '❌  Marked as Missed',
-                  style: const TextStyle(color: Colors.white,
+                  isTaken ? '✅  Medicine Taken' : '❌  Marked as Missed',
+                  style: TextStyle(color: statusColor,
                     fontWeight: FontWeight.w700, fontSize: 14)),
               ])),
           ] else ...[
             const SizedBox(height: 16),
             Row(children: [
-              // Taken button
               Expanded(child: GestureDetector(
                 onTap: onTaken,
                 child: Container(
@@ -316,38 +321,32 @@ class _ReminderCard extends StatelessWidget {
                     gradient: AppGradients.green,
                     borderRadius: BorderRadius.circular(14),
                     boxShadow: [BoxShadow(
-                      color: AppColors.green.withOpacity(0.4),
+                      color: AppColors.green.withOpacity(0.3),
                       blurRadius: 10, offset: const Offset(0, 4))]),
                   child: const Center(child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.check_rounded,
-                        color: Colors.white, size: 20),
+                      Icon(Icons.check_rounded, color: Colors.white, size: 20),
                       SizedBox(width: 6),
-                      Text('Taken',
-                        style: TextStyle(color: Colors.white,
-                          fontSize: 16, fontWeight: FontWeight.w800)),
+                      Text('Taken', style: TextStyle(color: Colors.white,
+                        fontSize: 16, fontWeight: FontWeight.w800)),
                     ]))))),
               const SizedBox(width: 10),
-              // Missed button
               Expanded(child: GestureDetector(
                 onTap: onMissed,
                 child: Container(
                   height: 52,
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.08),
+                    color: AppColors.roseLight,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: Colors.white.withOpacity(0.25))),
+                    border: Border.all(color: AppColors.rose.withOpacity(0.4))),
                   child: const Center(child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.close_rounded,
-                        color: Colors.white70, size: 20),
+                      Icon(Icons.close_rounded, color: AppColors.rose, size: 20),
                       SizedBox(width: 6),
-                      Text('Missed',
-                        style: TextStyle(color: Colors.white70,
-                          fontSize: 16, fontWeight: FontWeight.w700)),
+                      Text('Missed', style: TextStyle(color: AppColors.rose,
+                        fontSize: 16, fontWeight: FontWeight.w700)),
                     ]))))),
             ]),
           ],

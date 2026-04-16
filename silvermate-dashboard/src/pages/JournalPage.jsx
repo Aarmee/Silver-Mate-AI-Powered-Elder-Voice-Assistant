@@ -1,94 +1,118 @@
 import { useState, useEffect } from 'react'
 import { useElders } from '../context/ElderContext'
-import { getJournalEntries, getMoodSummary } from '../api/index'
+import { getJournalEntries } from '../api/index'
 import PageHeader from '../components/PageHeader'
 import ElderTabs from '../components/ElderTabs'
 import Card from '../components/Card'
-import { MoodBadge } from '../components/Badge'
 import s from './JournalPage.module.css'
 
-const MOOD_COLOR = { happy:'#22C55E', neutral:'#B57BFF', sad:'#F43F5E', anxious:'#E8A020' }
-const MOODS      = ['all','happy','neutral','sad','anxious']
-const fmtDT      = d => d ? new Date(d).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : ''
+const fmtDT = d => d
+  ? new Date(d).toLocaleString('en-IN', {
+      weekday: 'short', day: 'numeric', month: 'short',
+      hour: '2-digit', minute: '2-digit',
+    })
+  : ''
 
 export default function JournalPage() {
-  const { elders }           = useElders()
-  const [selId,  setSel]     = useState(null)
-  const [entries,setEntries] = useState([])
-  const [mood,   setMood]    = useState(null)
-  const [loading,setLoading] = useState(false)
-  const [filter, setFilter]  = useState('all')
+  const { elders, loading: eldersLoading, loadElders } = useElders()
+  const [selId,      setSel]        = useState(null)
+  const [entries,    setEntries]    = useState([])
+  const [loading,    setLoading]    = useState(false)
+  const [lastUpdated,setLastUpdated]= useState(null)
+  const [refreshKey, setRefreshKey] = useState(0)
 
-  useEffect(() => { if (elders.length && !selId) setSel(elders[0].id) }, [elders])
+  // Load elders if not loaded yet
+  useEffect(() => {
+    if (elders.length === 0 && !eldersLoading) loadElders()
+  }, [])
 
+  // Set first elder once loaded
+  useEffect(() => {
+    if (elders.length > 0 && !selId) setSel(elders[0].id)
+  }, [elders, selId])
+
+  // Fetch journal entries — only those with ai_summary
   useEffect(() => {
     if (!selId) return
-    setLoading(true)
-    Promise.all([
-      getJournalEntries(selId,40).catch(()=>[]),
-      getMoodSummary(selId,7).catch(()=>null),
-    ]).then(([e,m]) => { setEntries(e||[]); setMood(m) })
-    .finally(() => setLoading(false))
-  }, [selId])
-
-  const filtered = filter==='all' ? entries : entries.filter(e=>e.mood_label===filter)
+    const load = () => {
+      setLoading(true)
+      getJournalEntries(selId, 50)
+        .then(data => {
+          // Only show entries with real AI summaries (not old mood-based ones)
+          const withSummary = (data || []).filter(e =>
+            e.ai_summary &&
+            e.ai_summary.trim().length > 20 &&
+            !e.ai_summary.startsWith("Elder's mood") &&
+            !e.ai_summary.startsWith("Elder appears")
+          )
+          setEntries(withSummary)
+          setLastUpdated(new Date())
+        })
+        .catch(() => setEntries([]))
+        .finally(() => setLoading(false))
+    }
+    load()
+    // Auto-refresh every 15 seconds — picks up new sessions immediately
+    const interval = setInterval(() => setRefreshKey(k => k + 1), 15_000)
+    return () => clearInterval(interval)
+  }, [selId, refreshKey])
 
   return (
     <div className={`${s.page} slide-up`}>
-      <PageHeader title="Journal" subtitle="Voice conversation entries from the AI companion"/>
+      <PageHeader
+        title="Journal Summaries"
+        subtitle="AI-generated summaries of your elder's voice journaling sessions"
+      />
 
-      <ElderTabs elders={elders} selectedId={selId} onChange={v=>{setSel(v);setFilter('all')}}/>
+      <ElderTabs elders={elders} selectedId={selId} onChange={v => setSel(v)} />
 
-      {/* Mood summary strip */}
-      {mood && (
-        <div className={`${s.moodStrip} slide-up d1`}>
-          {[
-            { l:'Total Entries', v:mood.total_entries||0,    c:'var(--violet-lt)' },
-            { l:'Dominant Mood', v:mood.dominant_mood||'—',  c:MOOD_COLOR[mood.dominant_mood]||'var(--t1)' },
-            { l:'Avg Score',     v:(mood.avg_mood_score||0).toFixed(2), c:'var(--teal)' },
-            { l:'Period',        v:'Last 7 days',             c:'var(--amber-lt)' },
-          ].map(st => (
-            <div key={st.l} className={s.moodChip}>
-              <span style={{fontSize:22,fontWeight:900,color:st.c}}>{st.v}</span>
-              <span style={{fontSize:10.5,color:'var(--t2)',textTransform:'uppercase',letterSpacing:'.7px',fontWeight:800}}>{st.l}</span>
-            </div>
+      {/* Toolbar */}
+      <div className={s.toolbar}>
+        <span className={s.toolLabel}>{entries.length} session{entries.length !== 1 ? 's' : ''}</span>
+        <button
+          className={s.pill}
+          style={{ borderColor: 'var(--teal)', color: 'var(--teal)' }}
+          onClick={() => setRefreshKey(k => k + 1)}
+        >🔄 Refresh</button>
+        <span className={s.updated}>
+          {loading ? '⟳ Loading...' : lastUpdated
+            ? `Updated ${lastUpdated.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
+            : ''}
+        </span>
+      </div>
+
+      {/* Entries */}
+      {loading ? (
+        <div className={s.list}>
+          {[0,1,2].map(i => <div key={i} className="skel" style={{height:120,borderRadius:18}}/>)}
+        </div>
+      ) : entries.length === 0 ? (
+        <div className={s.empty}>
+          <span>📖</span>
+          <h3>No journal summaries yet</h3>
+          <p>Ask the elder to use the "Talk to AI" feature in the app. When they close the session, a summary will appear here automatically.</p>
+        </div>
+      ) : (
+        <div className={s.list}>
+          {entries.map(entry => (
+            <Card key={entry.id} className={s.entryCard}>
+              <div className={s.entryHeader}>
+                <div className={s.entryDateBig}>
+                  {new Date(entry.recorded_at).toLocaleDateString('en-IN', {
+                    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+                  })}
+                </div>
+                <div className={s.entryTime}>
+                  🕐 {new Date(entry.recorded_at).toLocaleTimeString('en-IN', {
+                    hour: '2-digit', minute: '2-digit'
+                  })}
+                </div>
+              </div>
+              <p className={s.summary}>{entry.ai_summary}</p>
+            </Card>
           ))}
         </div>
       )}
-
-      {/* Mood filter pills */}
-      <div className={s.filters}>
-        {MOODS.map(m => (
-          <button key={m}
-            className={`${s.filterBtn} ${filter===m?s.filterOn:''}`}
-            style={filter===m ? {'--fc':MOOD_COLOR[m]||'var(--violet)'} : {}}
-            onClick={() => setFilter(m)}>
-            {m==='all' ? 'All Moods' : m}
-          </button>
-        ))}
-      </div>
-
-      {loading
-        ? <div className={s.list}>{[0,1,2,3].map(i=><div key={i} className="skel" style={{height:90,borderRadius:18}}/>)}</div>
-        : filtered.length===0
-          ? <div className={s.empty}><span>📖</span><h3>No entries</h3>
-              <p>{filter==='all'?'No journal entries yet.':`No "${filter}" mood entries found.`}</p></div>
-          : <Card>
-              {filtered.map(j => (
-                <div key={j.id} className={s.entry}>
-                  <div className={s.entryTop}>
-                    <div className={s.entryMeta}>
-                      <MoodBadge mood={j.mood_label}/>
-                      {j.mood_score!=null && <span className={s.score}>score: {j.mood_score.toFixed(2)}</span>}
-                    </div>
-                    <span className={s.entryTime}>{fmtDT(j.recorded_at)}</span>
-                  </div>
-                  <p className={s.entryText}>"{j.raw_text}"</p>
-                  {j.ai_summary && <div className={s.entrySummary}>{j.ai_summary}</div>}
-                </div>
-              ))}
-            </Card>
-      }
     </div>
   )
 }

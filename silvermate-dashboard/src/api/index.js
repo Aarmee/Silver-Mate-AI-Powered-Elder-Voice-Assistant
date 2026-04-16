@@ -25,6 +25,7 @@ export const getAdherenceLogs  = (id,days=7)  => client.get(`/api/adherence/elde
 // Journal
 export const getJournalEntries = (id,limit=30) => client.get(`/api/journal/elder/${id}?limit=${limit}`).then(r=>r.data)
 export const getMoodSummary    = (id,days=7)   => client.get(`/api/journal/summary/${id}?days=${days}`).then(r=>r.data)
+export const getDailyDigest    = (id,days=7)   => client.get(`/api/journal/daily-digest/${id}?days=${days}`).then(r=>r.data)
 
 // Reports
 export const getLatestReport  = id  => client.get(`/api/reports/weekly/${id}`).then(r=>r.data)

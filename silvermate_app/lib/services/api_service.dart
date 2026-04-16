@@ -49,8 +49,22 @@ class ApiService {
         'elder_id': elderId, 'reminder_id': reminderId,
         'status': status, 'response_method': 'button'});
 
+  static Future<void> logTaken({required int elderId, required int reminderId}) =>
+      logAdherence(elderId, reminderId, 'taken');
+
+  static Future<void> logMissed({required int elderId, required int reminderId}) =>
+      logAdherence(elderId, reminderId, 'missed');
+
   static Future<Map<String, dynamic>> adherenceStats(String token, int elderId) async =>
       await _get('/api/adherence/stats/$elderId', token: token);
+
+  static Future<Map<String, dynamic>> getStreak(String token, int elderId) async =>
+      await _get('/api/adherence/streak/$elderId', token: token);
+
+  static Future<Map<String, dynamic>> sendSos(int elderId,
+      {double? lat, double? lng}) async =>
+      _post('/api/adherence/sos/$elderId',
+          lat != null ? {'latitude': lat, 'longitude': lng} : {});
 
   // Journal
   static Future<JournalEntry> saveJournal(int elderId, String text, String language) async {
@@ -66,6 +80,22 @@ class ApiService {
       _post('/api/journal/conversation', {
         'elder_id': elderId, 'text': text,
         'language': language, 'context': context});
+
+  // Called when elder closes journal — summarizes the full session
+  static Future<void> summarizeJournalSession({
+    required int elderId,
+    required List<String> messages,
+    required String language,
+    String elderName = '',
+  }) async {
+    if (messages.isEmpty) return;
+    await _post('/api/journal/summarize-session', {
+      'elder_id':   elderId,
+      'messages':   messages,
+      'language':   language,
+      'elder_name': elderName,
+    });
+  }
 
   static Future<Map<String, dynamic>> moodSummary(String token, int elderId) async =>
       await _get('/api/journal/summary/$elderId', token: token);

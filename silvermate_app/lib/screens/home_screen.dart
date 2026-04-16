@@ -6,11 +6,11 @@ import '../config/app_config.dart';
 import '../models/elder.dart';
 import '../providers/reminder_provider.dart';
 import '../services/background_service_simple.dart';
+import '../services/api_service.dart';
 import '../services/tts_service.dart';
 import 'reminder_screen.dart';
 import 'journal_screen.dart';
 import 'profile_screen.dart';
-import 'reminder_call_screen.dart';
 import 'reminder_call_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -22,6 +22,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  bool _sosSending = false;
+
   @override
   void initState() {
     super.initState();
@@ -50,6 +52,62 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _triggerSos() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: const Color(0xFF1E1E2E),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('🚨 Send SOS Alert?',
+            style: TextStyle(color: Colors.white, fontSize: 20)),
+        content: const Text(
+          'This will immediately send an emergency alert email to your caregiver.',
+          style: TextStyle(color: Colors.white70, fontSize: 15),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Send SOS', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    setState(() => _sosSending = true);
+    try {
+      await ApiService.sendSos(widget.elder.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('✅ SOS alert sent to your caregiver!'),
+            backgroundColor: Colors.red,
+            duration: Duration(seconds: 4),
+          ),
+        );
+        await TtsService.speak(
+          'SOS alert sent. Your caregiver has been notified.',
+          locale: widget.elder.ttsLocale,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to send SOS: $e'),
+              backgroundColor: Colors.orange),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sosSending = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final reminders = context.watch<ReminderProvider>().reminders;
@@ -66,11 +124,12 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const SizedBox(height: 12),
 
             // Reminders count banner
             if (reminders.isNotEmpty)
@@ -95,7 +154,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ]),
               ),
 
-            const Spacer(),
+            const SizedBox(height: 16),
 
             // Medicines button
             _HomeBtn(
@@ -128,31 +187,39 @@ class _HomeScreenState extends State<HomeScreen> {
                 MaterialPageRoute(
                   builder: (_) => ProfileScreen(elder: widget.elder))),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 24),
 
-            // TEST button — remove before production
-            OutlinedButton.icon(
-              icon: const Icon(Icons.phone_in_talk_rounded, color: Color(0xFF10B981), size: 20),
-              label: const Text('Test Reminder Call', style: TextStyle(color: Color(0xFF10B981), fontSize: 15)),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Color(0xFF10B981)),
-                minimumSize: const Size(double.infinity, 56),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            // SOS Button
+            SizedBox(
+              height: 72,
+              child: ElevatedButton(
+                onPressed: _sosSending ? null : _triggerSos,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFDC2626),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18)),
+                  elevation: 10,
+                  shadowColor: const Color(0xFFDC2626).withOpacity(0.6),
+                ),
+                child: _sosSending
+                    ? const SizedBox(
+                        width: 28, height: 28,
+                        child: CircularProgressIndicator(
+                            color: Colors.white, strokeWidth: 3))
+                    : const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.sos_rounded, size: 32),
+                          SizedBox(width: 12),
+                          Text('SOS — Emergency Alert',
+                              style: TextStyle(
+                                  fontSize: 18, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
               ),
-              onPressed: () => Navigator.push(context,
-                MaterialPageRoute(
-                  fullscreenDialog: true,
-                  builder: (_) => ReminderCallScreen(
-                    medicineName: 'Metformin 500mg',
-                    elderName: widget.elder.name,
-                    elderId: widget.elder.id,
-                    reminderId: 1,
-                    time: '08:00',
-                    lang: widget.elder.language,
-                  ))),
             ),
-
-            const Spacer(),
+            const SizedBox(height: 20),
           ],
         ),
       ),

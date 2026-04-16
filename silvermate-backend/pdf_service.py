@@ -1,7 +1,6 @@
 """
 pdf_service.py — Silver-Mate PDF Report Generator
-Generates a styled weekly PDF report for the caregiver.
-Uses reportlab (pure Python, no browser/wkhtmltopdf needed).
+Clean, non-overlapping layout using ReportLab.
 """
 
 import os
@@ -29,195 +28,210 @@ def generate_weekly_pdf(
     recent_summaries: Optional[List[str]] = None,
     output_dir: str = "reports_pdf"
 ) -> Optional[str]:
-    """
-    Generate a PDF weekly report.
-    Returns the file path on success, None on failure.
-    """
     try:
         from reportlab.lib.pagesizes import A4
         from reportlab.lib import colors
         from reportlab.lib.units import cm
         from reportlab.platypus import (
-            SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
+            SimpleDocTemplate, Paragraph, Spacer, Table,
+            TableStyle, HRFlowable, KeepTogether
         )
         from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-        from reportlab.lib.enums import TA_CENTER, TA_LEFT
+        from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
 
-        # Ensure output directory exists
         os.makedirs(output_dir, exist_ok=True)
 
-        # Filename: safe elder name + timestamp
-        safe_name = "".join(c for c in elder_name if c.isalnum() or c in (' ', '_')).replace(' ', '_')
+        safe_name = "".join(c for c in elder_name if c.isalnum() or c == '_').replace(' ', '_')
         timestamp  = datetime.now().strftime("%Y%m%d_%H%M%S")
         filename   = f"SilverMate_Report_{safe_name}_{timestamp}.pdf"
         filepath   = os.path.join(output_dir, filename)
 
-        doc    = SimpleDocTemplate(filepath, pagesize=A4,
-                                   leftMargin=2*cm, rightMargin=2*cm,
-                                   topMargin=2*cm, bottomMargin=2*cm)
+        W, H = A4
+        doc = SimpleDocTemplate(
+            filepath, pagesize=A4,
+            leftMargin=1.8*cm, rightMargin=1.8*cm,
+            topMargin=1.5*cm, bottomMargin=1.5*cm
+        )
+
+        # ── Colors ────────────────────────────────────────────────────────────
+        TEAL    = colors.HexColor("#14B8A6")
+        TEAL_DK = colors.HexColor("#0D9488")
+        WHITE   = colors.white
+        DARK    = colors.HexColor("#0F172A")
+        GRAY    = colors.HexColor("#64748B")
+        LGRAY   = colors.HexColor("#F1F5F9")
+        GREEN   = colors.HexColor("#10B981")
+        RED     = colors.HexColor("#EF4444")
+        AMBER   = colors.HexColor("#F59E0B")
+        TEAL_BG = colors.HexColor("#F0FDFB")
+        BORDER  = colors.HexColor("#E2E8F0")
+
         styles = getSampleStyleSheet()
+        PW = 17.4 * cm  # usable page width
 
-        # ── Custom styles ─────────────────────────────────────────────────────
-        VIOLET  = colors.HexColor("#6d48e5")
-        TEAL    = colors.HexColor("#0ba899")
-        DARK    = colors.HexColor("#1a1a2e")
-        GRAY    = colors.HexColor("#666677")
-        GREEN   = colors.HexColor("#22d48e")
-        RED     = colors.HexColor("#ff5589")
-        AMBER   = colors.HexColor("#f5ab2a")
-        BG_LIGHT= colors.HexColor("#f0ecff")
+        def sty(name, **kw):
+            return ParagraphStyle(name, parent=styles["Normal"], **kw)
 
-        h1 = ParagraphStyle("H1", parent=styles["Heading1"],
-                             fontSize=22, textColor=colors.white, spaceAfter=2,
-                             fontName="Helvetica-Bold", alignment=TA_CENTER)
-        h2 = ParagraphStyle("H2", parent=styles["Heading2"],
-                             fontSize=13, textColor=VIOLET, spaceAfter=6,
-                             fontName="Helvetica-Bold")
-        body = ParagraphStyle("Body", parent=styles["Normal"],
-                              fontSize=11, textColor=DARK, leading=16, spaceAfter=4)
-        sub  = ParagraphStyle("Sub", parent=styles["Normal"],
-                              fontSize=9, textColor=GRAY, leading=13)
-        italic_p = ParagraphStyle("Italic", parent=styles["Normal"],
-                                  fontSize=11, textColor=DARK, leading=17,
-                                  fontName="Helvetica-Oblique")
+        # ── Styles ────────────────────────────────────────────────────────────
+        s_title   = sty("title",   fontSize=20, textColor=WHITE,  fontName="Helvetica-Bold", alignment=TA_CENTER, leading=26)
+        s_sub     = sty("sub",     fontSize=10, textColor=colors.HexColor("#CCFBF1"), alignment=TA_CENTER, leading=14)
+        s_h2      = sty("h2",      fontSize=12, textColor=TEAL_DK, fontName="Helvetica-Bold", spaceBefore=4, spaceAfter=4)
+        s_body    = sty("body",    fontSize=10, textColor=DARK,   leading=15, spaceAfter=3)
+        s_small   = sty("small",   fontSize=9,  textColor=GRAY,   leading=13)
+        s_italic  = sty("italic",  fontSize=10, textColor=DARK,   leading=16, fontName="Helvetica-Oblique")
+        s_num_big = sty("num_big", fontSize=26, textColor=TEAL_DK, fontName="Helvetica-Bold", alignment=TA_CENTER, leading=30)
+        s_num_lbl = sty("num_lbl", fontSize=9,  textColor=GRAY,   alignment=TA_CENTER, leading=12)
+        s_footer  = sty("footer",  fontSize=8,  textColor=GRAY,   alignment=TA_CENTER)
 
         story = []
 
-        # ── Title banner ──────────────────────────────────────────────────────
-        banner_data = [[Paragraph("🟣  Silver-Mate  ·  Weekly Health Report", h1)]]
-        banner = Table(banner_data, colWidths=[17*cm])
-        banner.setStyle(TableStyle([
-            ("BACKGROUND", (0,0), (-1,-1), VIOLET),
-            ("ROWPADDING", (0,0), (-1,-1), 14),
-            ("ROUNDEDCORNERS", [10]),
+        # ── Header banner ─────────────────────────────────────────────────────
+        hdr = Table(
+            [[Paragraph("Silver-Mate", s_title)],
+             [Paragraph("Daily Health Report", s_sub)]],
+            colWidths=[PW]
+        )
+        hdr.setStyle(TableStyle([
+            ("BACKGROUND",  (0,0), (-1,-1), TEAL_DK),
+            ("TOPPADDING",  (0,0), (-1,-1), 14),
+            ("BOTTOMPADDING",(0,0),(-1,-1), 14),
+            ("LEFTPADDING", (0,0), (-1,-1), 16),
+            ("RIGHTPADDING",(0,0), (-1,-1), 16),
         ]))
-        story.append(banner)
+        story.append(hdr)
         story.append(Spacer(1, 0.4*cm))
 
-        # ── Elder / Period info ───────────────────────────────────────────────
-        info_data = [
-            [Paragraph(f"<b>Elder:</b> {elder_name}", body),
-             Paragraph(f"<b>Caregiver:</b> {caregiver_name}", body)],
-            [Paragraph(f"<b>Period:</b> {week_start} → {week_end}", body),
-             Paragraph(f"<b>Generated:</b> {datetime.now().strftime('%d %b %Y, %H:%M')}", body)],
-        ]
-        info_table = Table(info_data, colWidths=[8.5*cm, 8.5*cm])
-        info_table.setStyle(TableStyle([
-            ("BACKGROUND", (0,0), (-1,-1), BG_LIGHT),
-            ("ROWPADDING", (0,0), (-1,-1), 8),
-            ("ROUNDEDCORNERS", [8]),
-            ("GRID", (0,0), (-1,-1), 0, colors.transparent),
+        # ── Info row ──────────────────────────────────────────────────────────
+        info = Table([
+            [Paragraph(f"<b>Elder:</b> {elder_name}", s_body),
+             Paragraph(f"<b>Caregiver:</b> {caregiver_name}", s_body),
+             Paragraph(f"<b>Period:</b> {week_start} – {week_end}", s_body)],
+        ], colWidths=[PW/3]*3)
+        info.setStyle(TableStyle([
+            ("BACKGROUND",   (0,0), (-1,-1), TEAL_BG),
+            ("TOPPADDING",   (0,0), (-1,-1), 8),
+            ("BOTTOMPADDING",(0,0), (-1,-1), 8),
+            ("LEFTPADDING",  (0,0), (-1,-1), 10),
+            ("RIGHTPADDING", (0,0), (-1,-1), 10),
+            ("LINEBELOW",    (0,0), (-1,-1), 1, BORDER),
         ]))
-        story.append(info_table)
+        story.append(info)
         story.append(Spacer(1, 0.5*cm))
 
-        # ── Adherence heading ─────────────────────────────────────────────────
-        story.append(Paragraph("Medicine Adherence", h2))
-        story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#e0d8ff")))
-        story.append(Spacer(1, 0.25*cm))
+        # ── Section: Medicine Adherence ───────────────────────────────────────
+        story.append(Paragraph("💊  Medicine Adherence", s_h2))
+        story.append(HRFlowable(width="100%", thickness=1, color=BORDER, spaceAfter=8))
 
-        # Adherence colour
         adher_color = GREEN if adherence_percent >= 80 else AMBER if adherence_percent >= 60 else RED
+        s_pct = sty("pct", fontSize=30, textColor=adher_color, fontName="Helvetica-Bold", alignment=TA_CENTER, leading=34)
 
-        adher_style = ParagraphStyle("Adher", parent=styles["Normal"],
-                                     fontSize=32, textColor=adher_color,
-                                     fontName="Helvetica-Bold", alignment=TA_CENTER)
-        adher_label_s = ParagraphStyle("AdherL", parent=styles["Normal"],
-                                       fontSize=10, textColor=GRAY, alignment=TA_CENTER)
-
-        adher_data = [
-            [Paragraph(f"{adherence_percent}%", adher_style),
-             Paragraph(str(taken),  ParagraphStyle("V", parent=styles["Normal"], fontSize=28, fontName="Helvetica-Bold", textColor=GREEN, alignment=TA_CENTER)),
-             Paragraph(str(missed), ParagraphStyle("V", parent=styles["Normal"], fontSize=28, fontName="Helvetica-Bold", textColor=RED,   alignment=TA_CENTER)),
-             Paragraph(str(total),  ParagraphStyle("V", parent=styles["Normal"], fontSize=28, fontName="Helvetica-Bold", textColor=VIOLET, alignment=TA_CENTER)),
-            ],
-            [Paragraph("Adherence",    adher_label_s),
-             Paragraph("Taken",        adher_label_s),
-             Paragraph("Missed",       adher_label_s),
-             Paragraph("Total",        adher_label_s),
-            ],
-        ]
-        adher_table = Table(adher_data, colWidths=[4.25*cm]*4)
-        adher_table.setStyle(TableStyle([
-            ("BACKGROUND", (0,0), (-1,-1), colors.HexColor("#f8f8fc")),
-            ("ROWPADDING", (0,0), (-1,-1), 10),
-            ("GRID", (0,0), (-1,-1), 0, colors.transparent),
-            ("LINEBELOW", (0,0), (-1,0), 0, colors.transparent),
-            ("ROUNDEDCORNERS", [8]),
+        stats = Table([
+            [Paragraph(f"{adherence_percent:.0f}%", s_pct),
+             Paragraph(str(taken),  sty("t", fontSize=26, textColor=GREEN, fontName="Helvetica-Bold", alignment=TA_CENTER, leading=30)),
+             Paragraph(str(missed), sty("m", fontSize=26, textColor=RED,   fontName="Helvetica-Bold", alignment=TA_CENTER, leading=30)),
+             Paragraph(str(total),  sty("to",fontSize=26, textColor=TEAL_DK,fontName="Helvetica-Bold",alignment=TA_CENTER, leading=30))],
+            [Paragraph("Adherence", s_num_lbl),
+             Paragraph("Taken",     s_num_lbl),
+             Paragraph("Missed",    s_num_lbl),
+             Paragraph("Total",     s_num_lbl)],
+        ], colWidths=[PW/4]*4, rowHeights=[40, 20])
+        stats.setStyle(TableStyle([
+            ("BACKGROUND",   (0,0), (-1,-1), LGRAY),
+            ("TOPPADDING",   (0,0), (-1,-1), 8),
+            ("BOTTOMPADDING",(0,0), (-1,-1), 8),
+            ("ALIGN",        (0,0), (-1,-1), "CENTER"),
+            ("VALIGN",       (0,0), (-1,-1), "MIDDLE"),
+            ("LINEBELOW",    (0,0), (-1,0),  0.5, BORDER),
         ]))
-        story.append(adher_table)
+        story.append(stats)
         story.append(Spacer(1, 0.5*cm))
 
-        # ── Wellbeing ─────────────────────────────────────────────────────────
-        story.append(Paragraph("Emotional Wellbeing", h2))
-        story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#e0d8ff")))
-        story.append(Spacer(1, 0.25*cm))
+        # ── Section: Emotional Wellbeing ──────────────────────────────────────
+        story.append(Paragraph("😊  Emotional Wellbeing", s_h2))
+        story.append(HRFlowable(width="100%", thickness=1, color=BORDER, spaceAfter=8))
 
-        mood_val_style = ParagraphStyle("MV", parent=styles["Normal"],
-                                        fontSize=22, fontName="Helvetica-Bold",
-                                        textColor=colors.HexColor("#9d84ff"), alignment=TA_CENTER)
-        mood_l_style   = ParagraphStyle("ML", parent=styles["Normal"],
-                                        fontSize=10, textColor=GRAY, alignment=TA_CENTER)
+        mood_color = colors.HexColor("#10B981") if dominant_mood == "happy" else \
+                     colors.HexColor("#EF4444") if dominant_mood == "sad" else \
+                     colors.HexColor("#F59E0B") if dominant_mood == "anxious" else TEAL_DK
 
-        mood_data = [
-            [Paragraph(dominant_mood.capitalize(),      mood_val_style),
-             Paragraph(f"{avg_mood_score:.2f}" if avg_mood_score else "—", mood_val_style),
-             Paragraph(str(journal_count),               mood_val_style)],
-            [Paragraph("Dominant Mood", mood_l_style),
-             Paragraph("Avg Score",     mood_l_style),
-             Paragraph("Voice Sessions",mood_l_style)],
-        ]
-        mood_table = Table(mood_data, colWidths=[5.67*cm]*3)
-        mood_table.setStyle(TableStyle([
-            ("BACKGROUND", (0,0), (-1,-1), colors.HexColor("#f8f8fc")),
-            ("ROWPADDING", (0,0), (-1,-1), 10),
-            ("GRID", (0,0), (-1,-1), 0, colors.transparent),
-            ("ROUNDEDCORNERS", [8]),
+        mood_stats = Table([
+            [Paragraph(dominant_mood.capitalize(),
+                       sty("md", fontSize=22, textColor=mood_color, fontName="Helvetica-Bold", alignment=TA_CENTER, leading=26)),
+             Paragraph(f"{avg_mood_score:.2f}" if avg_mood_score is not None else "—",
+                       sty("ms", fontSize=22, textColor=TEAL_DK, fontName="Helvetica-Bold", alignment=TA_CENTER, leading=26)),
+             Paragraph(str(journal_count),
+                       sty("jc", fontSize=22, textColor=TEAL_DK, fontName="Helvetica-Bold", alignment=TA_CENTER, leading=26))],
+            [Paragraph("Dominant Mood",  s_num_lbl),
+             Paragraph("Avg Score",      s_num_lbl),
+             Paragraph("Voice Sessions", s_num_lbl)],
+        ], colWidths=[PW/3]*3, rowHeights=[36, 20])
+        mood_stats.setStyle(TableStyle([
+            ("BACKGROUND",   (0,0), (-1,-1), LGRAY),
+            ("TOPPADDING",   (0,0), (-1,-1), 8),
+            ("BOTTOMPADDING",(0,0), (-1,-1), 8),
+            ("ALIGN",        (0,0), (-1,-1), "CENTER"),
+            ("VALIGN",       (0,0), (-1,-1), "MIDDLE"),
+            ("LINEBELOW",    (0,0), (-1,0),  0.5, BORDER),
         ]))
-        story.append(mood_table)
+        story.append(mood_stats)
         story.append(Spacer(1, 0.5*cm))
 
-        # ── AI Narrative ──────────────────────────────────────────────────────
-        story.append(Paragraph("✨ AI Observations", h2))
-        story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#e0d8ff")))
-        story.append(Spacer(1, 0.2*cm))
+        # ── Section: AI Observations ──────────────────────────────────────────
+        story.append(Paragraph("✨  AI Observations", s_h2))
+        story.append(HRFlowable(width="100%", thickness=1, color=BORDER, spaceAfter=8))
 
-        narr_data = [[Paragraph(summary_text, italic_p)]]
-        narr_table = Table(narr_data, colWidths=[17*cm])
-        narr_table.setStyle(TableStyle([
-            ("BACKGROUND", (0,0), (-1,-1), BG_LIGHT),
-            ("ROWPADDING", (0,0), (-1,-1), 14),
-            ("LINEBEFOREALL", (0,0), (-1,-1), 4, VIOLET),
-            ("ROUNDEDCORNERS", [0, 8, 8, 0]),
+        narr = Table(
+            [[Paragraph(summary_text, s_italic)]],
+            colWidths=[PW]
+        )
+        narr.setStyle(TableStyle([
+            ("BACKGROUND",   (0,0), (-1,-1), TEAL_BG),
+            ("TOPPADDING",   (0,0), (-1,-1), 12),
+            ("BOTTOMPADDING",(0,0), (-1,-1), 12),
+            ("LEFTPADDING",  (0,0), (-1,-1), 14),
+            ("RIGHTPADDING", (0,0), (-1,-1), 14),
+            ("LINEBEFORE",   (0,0), (-1,-1), 4, TEAL),
         ]))
-        story.append(narr_table)
+        story.append(narr)
         story.append(Spacer(1, 0.5*cm))
 
-        # ── Recent journal summaries ───────────────────────────────────────────
+        # ── Section: Journal Summaries ────────────────────────────────────────
         if recent_summaries:
-            story.append(Paragraph("Recent Journal Insights", h2))
-            story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#e0d8ff")))
-            story.append(Spacer(1, 0.2*cm))
-            for i, s in enumerate(recent_summaries[:5], 1):
-                story.append(Paragraph(f"<b>{i}.</b> {s}", body))
+            story.append(Paragraph("📖  Recent Journal Insights", s_h2))
+            story.append(HRFlowable(width="100%", thickness=1, color=BORDER, spaceAfter=8))
+            for i, s in enumerate(recent_summaries[:4], 1):
+                entry = Table(
+                    [[Paragraph(f"<b>{i}.</b>  {s}", s_body)]],
+                    colWidths=[PW]
+                )
+                entry.setStyle(TableStyle([
+                    ("BACKGROUND",   (0,0), (-1,-1), LGRAY),
+                    ("TOPPADDING",   (0,0), (-1,-1), 8),
+                    ("BOTTOMPADDING",(0,0), (-1,-1), 8),
+                    ("LEFTPADDING",  (0,0), (-1,-1), 12),
+                    ("RIGHTPADDING", (0,0), (-1,-1), 12),
+                    ("LINEBELOW",    (0,0), (-1,-1), 0.5, BORDER),
+                ]))
+                story.append(entry)
                 story.append(Spacer(1, 0.15*cm))
             story.append(Spacer(1, 0.3*cm))
 
         # ── Footer ────────────────────────────────────────────────────────────
-        story.append(HRFlowable(width="100%", thickness=0.5, color=GRAY))
+        story.append(HRFlowable(width="100%", thickness=0.5, color=BORDER))
         story.append(Spacer(1, 0.2*cm))
         story.append(Paragraph(
-            "Silver-Mate · AI-Powered Elder Care · Confidential Report",
-            ParagraphStyle("Footer", parent=styles["Normal"], fontSize=9, textColor=GRAY, alignment=TA_CENTER)
+            f"Silver-Mate · AI-Powered Elder Care · Generated {datetime.now().strftime('%d %b %Y %H:%M')} · Confidential",
+            s_footer
         ))
 
         doc.build(story)
-        logger.info(f"✅ PDF report generated: {filepath}")
+        logger.info(f"✅ PDF generated: {filepath}")
         return filepath
 
     except ImportError:
-        logger.error("❌ reportlab not installed. Run: pip install reportlab --break-system-packages")
+        logger.error("❌ reportlab not installed. Run: pip install reportlab")
         return None
     except Exception as e:
         logger.error(f"❌ PDF generation failed: {e}")
+        import traceback; traceback.print_exc()
         return None

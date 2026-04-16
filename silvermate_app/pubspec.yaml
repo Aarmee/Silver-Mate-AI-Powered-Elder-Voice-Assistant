@@ -24,6 +24,9 @@ dependencies:
   # Notifications (for fallback banner)
   flutter_local_notifications: ^18.0.1
 
+  # Location for SOS
+  geolocator: ^13.0.2
+
   # NOTE: android_alarm_manager_plus REMOVED
   # We now use native Android AlarmManager directly via MethodChannel
   # This is more reliable and works exactly like the built-in clock app

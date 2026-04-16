@@ -15,9 +15,12 @@
 //       medicineName: 'Metformin', elderName: 'Ramu', elderId: 1,
 //       reminderId: 2, time: '08:00', lang: 'gu')));
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_service.dart';
+import '../services/alarm_service.dart';
 import '../services/tts_service.dart';
 
 // ── State enum — order matters, never set backwards ───────────────────────────
@@ -58,21 +61,48 @@ class _ReminderCallScreenState extends State<ReminderCallScreen>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     )..repeat(reverse: true);
+    // Clear pending payload immediately so app doesn't re-open this screen
+    SharedPreferences.getInstance().then((p) =>
+        p.remove('flutter.pending_alarm_payload'));
+    _startRinging();
+  }
+
+  // ── Start ringtone + vibration ────────────────────────────────────────────
+  Future<void> _startRinging() async {
+    // Only play ringtone if native isn't already playing one
+    // (native AlarmReceiver already plays it when app was closed)
+    try {
+      await const MethodChannel('com.example.silvermate_app/alarm')
+          .invokeMethod('playRingtoneIfNotPlaying');
+    } catch (_) {
+      // Fallback: try to play anyway
+      try {
+        await const MethodChannel('com.example.silvermate_app/alarm')
+            .invokeMethod('playRingtone');
+      } catch (_) {}
+    }
     _vibrate();
+  }
+
+  Future<void> _stopRinging() async {
+    try {
+      await AlarmService.stopRingtone();
+    } catch (_) {}
   }
 
   // ── Vibrate pattern ───────────────────────────────────────────────────────
   Future<void> _vibrate() async {
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 8; i++) {
       try { HapticFeedback.heavyImpact(); } catch (_) {}
-      await Future.delayed(const Duration(milliseconds: 700));
-      if (!mounted) return;
+      await Future.delayed(const Duration(milliseconds: 600));
+      if (!mounted || _s != _CS.ringing) return;
     }
   }
 
   // ── ACCEPT → speak question → show buttons ────────────────────────────────
   Future<void> _accept() async {
-    if (_s != _CS.ringing) return;          // guard against double-tap
+    if (_s != _CS.ringing) return;
+    await _stopRinging();
     setState(() => _s = _CS.speaking);
 
     // Question in elder's language
@@ -93,6 +123,7 @@ class _ReminderCallScreenState extends State<ReminderCallScreen>
   // ── DECLINE ───────────────────────────────────────────────────────────────
   Future<void> _decline() async {
     if (_s != _CS.ringing) return;
+    await _stopRinging();
     try {
       await ApiService.logMissed(
         elderId: widget.elderId, reminderId: widget.reminderId);
@@ -125,22 +156,30 @@ class _ReminderCallScreenState extends State<ReminderCallScreen>
   // ── NOT YET ───────────────────────────────────────────────────────────────
   Future<void> _notYet() async {
     if (_s != _CS.buttons) return;
-    
-    print('⏰ Elder said not yet taken');
     setState(() => _s = _CS.processing);
-    
-    // Save log first, then close
+
     try {
       await ApiService.logMissed(
-        elderId: widget.elderId, 
-        reminderId: widget.reminderId
-      );
-      print('✅ Log saved successfully');
+          elderId: widget.elderId, reminderId: widget.reminderId);
     } catch (e) {
-      print('❌ Failed to save log: $e');
-      // Still close even if save fails
+      debugPrint('❌ logMissed failed: $e');
     }
-    
+
+    // Schedule retry in 10 minutes
+    try {
+      await AlarmService.scheduleRetry(
+        reminderId:    widget.reminderId,
+        medicineName:  widget.medicineName,
+        elderName:     widget.elderName,
+        elderLanguage: widget.lang,
+        elderId:       widget.elderId,
+        delayMinutes:  10,
+      );
+      debugPrint('⏰ Retry alarm scheduled in 10 min');
+    } catch (e) {
+      debugPrint('❌ scheduleRetry failed: $e');
+    }
+
     await _close();
   }
 
@@ -154,19 +193,19 @@ class _ReminderCallScreenState extends State<ReminderCallScreen>
   }
 
   Future<void> _close() async {
-    // Try to close via method channel (for full-screen call UI)
+    // Clear pending payload so app doesn't re-open this screen on resume
     try {
-      await const MethodChannel('com.silvermate/reminder_call')
-          .invokeMethod('closeCall');
-    } catch (e) {
-      print('⚠️ Method channel closeCall failed (expected if not from native): $e');
-      // This is expected if screen was opened normally via Navigator
-    }
-    
-    // Always close the screen via Navigator
-    if (mounted) {
-      Navigator.of(context).pop();
-    }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('flutter.pending_alarm_payload');
+    } catch (_) {}
+
+    // Cancel notification and stop ringtone
+    try {
+      await const MethodChannel('com.example.silvermate_app/alarm')
+          .invokeMethod('cancelAlarmNotification');
+    } catch (_) {}
+
+    if (mounted) Navigator.of(context).pop();
   }
 
   // ── Localized strings ─────────────────────────────────────────────────────
@@ -496,6 +535,7 @@ class _ReminderCallScreenState extends State<ReminderCallScreen>
 
   @override
   void dispose() {
+    _stopRinging();
     _pulse.dispose();
     super.dispose();
   }

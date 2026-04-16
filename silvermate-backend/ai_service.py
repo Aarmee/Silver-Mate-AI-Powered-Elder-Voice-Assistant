@@ -24,8 +24,12 @@ def get_groq():
     global _groq_client
     if _groq_client is None:
         try:
+            import httpx
             from groq import Groq
-            _groq_client = Groq(api_key=settings.GROQ_API_KEY)
+            # Older groq versions pass 'proxies' to httpx which no longer accepts it.
+            # Create a clean httpx client without proxies to avoid the error.
+            http_client = httpx.Client()
+            _groq_client = Groq(api_key=settings.GROQ_API_KEY, http_client=http_client)
             logger.info("✅ Groq client initialized")
         except Exception as e:
             logger.warning(f"⚠️ Groq init failed: {e}")
@@ -38,9 +42,9 @@ def get_gemini():
         try:
             import google.generativeai as genai
             genai.configure(api_key=settings.GEMINI_API_KEY)
-            # Use gemini-2.0-flash — fast, no reasoning tags
-            _gemini_model = genai.GenerativeModel("gemini-2.5-flash")
-            logger.info("✅ Gemini client initialized (gemini-2.0-flash)")
+            # Use gemini-1.5-flash — 1500 req/day free tier
+            _gemini_model = genai.GenerativeModel("gemini-1.5-flash")
+            logger.info("✅ Gemini client initialized (gemini-1.5-flash)")
         except Exception as e:
             logger.warning(f"⚠️ Gemini init failed: {e}")
     return _gemini_model
@@ -201,39 +205,31 @@ Reply:"""
     except Exception as e:
         logger.warning(f"Gemini reply failed: {e}")
 
-    # 2. Try Groq with EXPLICIT non-reasoning model
+    # 2. Try Groq with the initialized client (fixes proxies error)
     if settings.GROQ_API_KEY:
         try:
-            messages = [
-                {"role": "system", "content": (
-                    f"You are SilverMate for {elder_name}. "
-                    f"{lang_rule} "
-                    f"Max 2 sentences. Warm. "
-                    f"Respond SPECIFICALLY to what the elder said. "
-                    f"No reasoning. No preamble. Start your reply directly."
-                )},
-                {"role": "user", "content": f'Elder said: "{text}"\nReply in {lang_name}:'}
-            ]
-            body = _json.dumps({
-                "model": "llama-3.1-8b-instant",  # CRITICAL: non-reasoning model
-                "messages": messages,
-                "max_tokens": 150,
-                "temperature": 0.7,
-            }).encode()
-            req = urllib.request.Request(
-                "https://api.groq.com/openai/v1/chat/completions",
-                data=body,
-                headers={
-                    "Content-Type":  "application/json",
-                    "Authorization": f"Bearer {settings.GROQ_API_KEY}",
-                }
-            )
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                data  = _json.loads(resp.read())
-            reply = _clean(data["choices"][0]["message"]["content"])
-            if reply and len(reply) > 5:
-                logger.info(f"✅ Groq reply ({language}): {reply[:70]}")
-                return reply
+            client = get_groq()
+            if client:
+                messages = [
+                    {"role": "system", "content": (
+                        f"You are SilverMate for {elder_name}. "
+                        f"{lang_rule} "
+                        f"Max 2 sentences. Warm. "
+                        f"Respond SPECIFICALLY to what the elder said. "
+                        f"No reasoning. No preamble. Start your reply directly."
+                    )},
+                    {"role": "user", "content": f'Elder said: "{text}"\nReply in {lang_name}:'}
+                ]
+                response = client.chat.completions.create(
+                    model="llama-3.1-8b-instant",
+                    messages=messages,
+                    max_tokens=150,
+                    temperature=0.7,
+                )
+                reply = _clean(response.choices[0].message.content)
+                if reply and len(reply) > 5:
+                    logger.info(f"✅ Groq reply ({language}): {reply[:70]}")
+                    return reply
         except Exception as e:
             logger.warning(f"Groq reply failed: {e}")
 
@@ -417,6 +413,44 @@ def _mood_rules(text: str) -> tuple:
 
 
 def analyze_mood(text: str) -> tuple:
+    """
+    Analyze mood from text in any language.
+    Uses Gemini for non-English text (more accurate for Indian languages).
+    Falls back to Transformers for English, then rule-based.
+    """
+    # Detect if text is likely non-English (contains non-ASCII chars = Indian language)
+    is_non_english = any(ord(c) > 127 for c in text)
+
+    if is_non_english:
+        # Use Gemini for Indian language mood detection
+        try:
+            model = get_gemini()
+            if model and settings.GEMINI_API_KEY:
+                prompt = f"""Analyze the emotional mood of this text written in an Indian language.
+Text: "{text}"
+
+Classify the mood as exactly ONE of: happy, sad, anxious, neutral
+Also give a score from -1.0 (very negative) to 1.0 (very positive).
+
+Reply in this exact format only:
+MOOD: <mood>
+SCORE: <score>"""
+                response = model.generate_content(prompt)
+                lines = response.text.strip().split('\n')
+                mood_line  = next((l for l in lines if l.startswith('MOOD:')),  None)
+                score_line = next((l for l in lines if l.startswith('SCORE:')), None)
+                if mood_line and score_line:
+                    mood  = mood_line.split(':')[1].strip().lower()
+                    score = float(score_line.split(':')[1].strip())
+                    if mood in {'happy', 'sad', 'anxious', 'neutral'}:
+                        logger.info(f"✅ Gemini mood: {mood} ({score}) for: {text[:40]}")
+                        return round(score, 2), mood
+        except Exception as e:
+            logger.warning(f"Gemini mood failed: {e}")
+        # Fall through to rule-based
+        return _mood_rules(text)
+
+    # English text — try Transformers first
     pipe = get_sentiment_pipeline()
     if pipe is None:
         return _mood_rules(text)

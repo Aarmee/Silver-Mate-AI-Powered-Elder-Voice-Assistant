@@ -40,35 +40,41 @@ class _ProfileTabState extends State<ProfileTab> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF0A0714), Color(0xFF130E28)],
-          begin: Alignment.topCenter, end: Alignment.bottomCenter)),
+      color: AppColors.bg,
       child: SafeArea(
         child: _loading
           ? const Center(child: CircularProgressIndicator(
-              color: AppColors.violetMd, strokeWidth: 3))
+              color: AppColors.teal, strokeWidth: 3))
           : CustomScrollView(slivers: [
 
             // ── Header ────────────────────────────────────────────────────
-            SliverToBoxAdapter(child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+            SliverToBoxAdapter(child: Container(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF0D9488), Color(0xFF14B8A6)],
+                  begin: Alignment.topLeft, end: Alignment.bottomRight),
+                borderRadius: BorderRadius.only(
+                  bottomLeft: Radius.circular(28),
+                  bottomRight: Radius.circular(28)),
+              ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text('My Profile',
-                    style: TextStyle(color: AppColors.textHi,
+                    style: TextStyle(color: Colors.white,
                       fontSize: 26, fontWeight: FontWeight.w900)),
                   GestureDetector(
                     onTap: _load,
                     child: Container(
                       width: 44, height: 44,
                       decoration: BoxDecoration(
-                        color: AppColors.surface1,
+                        color: Colors.white.withOpacity(0.2),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.border)),
+                        border: Border.all(
+                          color: Colors.white.withOpacity(0.3))),
                       child: const Icon(Icons.refresh_rounded,
-                        color: AppColors.textMd, size: 20))),
+                        color: Colors.white, size: 20))),
                 ],
               ),
             )),
@@ -79,19 +85,18 @@ class _ProfileTabState extends State<ProfileTab> {
               child: Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  gradient: AppGradients.violet,
+                  color: AppColors.surface0,
                   borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: AppColors.borderTeal),
                   boxShadow: [BoxShadow(
-                    color: AppColors.violet.withOpacity(0.45),
-                    blurRadius: 28, offset: const Offset(0, 10))]),
+                    color: AppColors.teal.withOpacity(0.1),
+                    blurRadius: 20, offset: const Offset(0, 8))]),
                 child: Row(children: [
                   Container(
                     width: 72, height: 72,
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.18),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Colors.white.withOpacity(0.3), width: 2)),
+                      gradient: AppGradients.teal,
+                      shape: BoxShape.circle),
                     child: Center(child: Text(
                       widget.elder.name[0].toUpperCase(),
                       style: const TextStyle(color: Colors.white,
@@ -101,7 +106,7 @@ class _ProfileTabState extends State<ProfileTab> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                     Text(widget.elder.name,
-                      style: const TextStyle(color: Colors.white,
+                      style: const TextStyle(color: AppColors.textHi,
                         fontSize: 22, fontWeight: FontWeight.w900)),
                     const SizedBox(height: 6),
                     if (widget.elder.age != null)
@@ -183,17 +188,17 @@ class _ProfileTabState extends State<ProfileTab> {
   Widget _infoRow(IconData icon, String text) => Padding(
     padding: const EdgeInsets.only(top: 4),
     child: Row(children: [
-      Icon(icon, color: Colors.white54, size: 13),
+      Icon(icon, color: AppColors.teal, size: 13),
       const SizedBox(width: 6),
       Text(text, style: const TextStyle(
-        color: Colors.white70, fontSize: 13,
+        color: AppColors.textMd, fontSize: 13,
         fontWeight: FontWeight.w600)),
     ]),
   );
 
   void _logout(BuildContext context) {
     showDialog(context: context, builder: (_) => AlertDialog(
-      backgroundColor: AppColors.surface1,
+      backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20)),
       title: const Text('Sign Out',

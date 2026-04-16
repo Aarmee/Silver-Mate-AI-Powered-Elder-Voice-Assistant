@@ -13,16 +13,16 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../screens/reminder_call_screen.dart';
 
-// ── Global navigator key — set this in main.dart ─────────────────────────────
-// In MaterialApp: navigatorKey: SimpleReminderService.navigatorKey
-final GlobalKey<NavigatorState> silverMateNavigatorKey =
-    GlobalKey<NavigatorState>();
+// ── Global navigator key — assigned from main.dart after app starts ──────────
+// main.dart does: silverMateNavigatorKey = navigatorKey;
+GlobalKey<NavigatorState> silverMateNavigatorKey = GlobalKey<NavigatorState>();
 
 class SimpleReminderService {
   static Timer? _timer;
   static FlutterLocalNotificationsPlugin? _notifPlugin;
   static FlutterTts? _tts;
-  static final Set<String> _fired = {};  // prevents double-firing
+  static final Set<String> _fired = {};
+  static bool screenOpen = false;  // public — read by main.dart to prevent double-open
 
   static const _kChannelId   = 'silvermate_reminders';
   static const _kChannelName = 'Medicine Reminders';
@@ -90,9 +90,13 @@ class SimpleReminderService {
 
         final fireKey = '$elderId-${r['id']}-$hhmm';
         if (_fired.contains(fireKey)) continue;
+        if (screenOpen) continue;  // native alarm already showing UI
         _fired.add(fireKey);
-        // Clear old keys after 2 minutes
-        Future.delayed(const Duration(minutes: 2), () => _fired.remove(fireKey));
+        screenOpen = true;
+        Future.delayed(const Duration(minutes: 2), () {
+          _fired.remove(fireKey);
+          screenOpen = false;
+        });
 
         final medicine    = r['medicine_name']?.toString() ?? 'your medicine';
         final reminderId  = r['id'] as int? ?? 0;
@@ -116,19 +120,27 @@ class SimpleReminderService {
         );
 
         // 2. Navigate to call screen with all data as constructor args
-        silverMateNavigatorKey.currentState?.push(
-          MaterialPageRoute(
-            fullscreenDialog: true,
-            builder: (_) => ReminderCallScreen(
-              medicineName: medicine,
-              elderName:    elderName,
-              elderId:      elderId,
-              reminderId:   reminderId,
-              time:         hhmm,
-              lang:         elderLang,
-            ),
+        final nav = silverMateNavigatorKey.currentState;
+        final route = MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) => ReminderCallScreen(
+            medicineName: medicine,
+            elderName:    elderName,
+            elderId:      elderId,
+            reminderId:   reminderId,
+            time:         hhmm,
+            lang:         elderLang,
           ),
         );
+
+        if (nav == null) {
+          debugPrint('⚠️ Navigator not ready, retrying in 2s...');
+          await Future.delayed(const Duration(seconds: 2));
+          silverMateNavigatorKey.currentState?.push(route)
+              .then((_) => screenOpen = false);
+        } else {
+          nav.push(route).then((_) => screenOpen = false);
+        }
       }
     } catch (_) {
       // Never crash the timer loop

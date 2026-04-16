@@ -21,13 +21,43 @@ logger = logging.getLogger(__name__)
 
 
 def _send(to: str, subject: str, html_body: str, attachment_path: Optional[str] = None) -> bool:
-    """Low-level mailer. Returns True on success, False on failure."""
+    """Low-level mailer. Uses Resend API if key set, otherwise Gmail SMTP."""
     if not settings.EMAIL_ENABLED:
         logger.info(f"📧 [EMAIL DISABLED] Would send '{subject}' to {to}")
         return True
 
+    # ── Resend API (works on all cloud platforms, no SMTP port issues) ────────
+    if settings.RESEND_API_KEY:
+        try:
+            import resend
+            resend.api_key = settings.RESEND_API_KEY
+
+            params: dict = {
+                "from": settings.EMAIL_FROM or "SilverMate <onboarding@resend.dev>",
+                "to": [to],
+                "subject": subject,
+                "html": html_body,
+            }
+
+            # Attach PDF if provided
+            if attachment_path and os.path.exists(attachment_path):
+                import base64
+                with open(attachment_path, "rb") as f:
+                    content = base64.b64encode(f.read()).decode()
+                params["attachments"] = [{
+                    "filename": os.path.basename(attachment_path),
+                    "content": content,
+                }]
+
+            resend.Emails.send(params)
+            logger.info(f"✅ Resend email sent: '{subject}' → {to}")
+            return True
+        except Exception as e:
+            logger.error(f"❌ Resend failed: {e} — falling back to SMTP")
+
+    # ── Gmail SMTP fallback ───────────────────────────────────────────────────
     if not settings.SMTP_USER or not settings.SMTP_PASSWORD:
-        logger.warning("⚠️ SMTP credentials not configured — skipping email")
+        logger.warning("⚠️ No email credentials configured — skipping email")
         return False
 
     try:
@@ -37,7 +67,6 @@ def _send(to: str, subject: str, html_body: str, attachment_path: Optional[str] 
         msg["Subject"] = subject
         msg.attach(MIMEText(html_body, "html"))
 
-        # Attach PDF if provided
         if attachment_path and os.path.exists(attachment_path):
             with open(attachment_path, "rb") as f:
                 part = MIMEBase("application", "octet-stream")
@@ -47,13 +76,19 @@ def _send(to: str, subject: str, html_body: str, attachment_path: Optional[str] 
             part.add_header("Content-Disposition", f'attachment; filename="{filename}"')
             msg.attach(part)
 
-        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT) as server:
-            server.ehlo()
-            server.starttls()
-            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-            server.sendmail(settings.SMTP_USER, to, msg.as_string())
+        # Port 465 = SSL, Port 587 = STARTTLS
+        if settings.SMTP_PORT == 465:
+            with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT) as server:
+                server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+                server.sendmail(settings.SMTP_USER, to, msg.as_string())
+        else:
+            with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT) as server:
+                server.ehlo()
+                server.starttls()
+                server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+                server.sendmail(settings.SMTP_USER, to, msg.as_string())
 
-        logger.info(f"✅ Email sent: '{subject}' → {to}")
+        logger.info(f"✅ SMTP email sent: '{subject}' → {to}")
         return True
 
     except Exception as e:
@@ -285,3 +320,131 @@ def send_weekly_report_email(
 </html>
 """
     return _send(caregiver_email, subject, html, attachment_path=pdf_path)
+
+
+# ── 4. SOS Alert Email ──────────────────────────────────────────────────────────
+def send_sos_alert_email(
+    caregiver_name: str,
+    caregiver_email: str,
+    elder_name: str,
+    timestamp: str,
+    latitude: float = None,
+    longitude: float = None,
+) -> bool:
+    subject = f"Silver-Mate: {elder_name} needs your attention"
+
+    # Build location section
+    if latitude is not None and longitude is not None:
+        maps_url = f"https://www.google.com/maps?q={latitude},{longitude}"
+        location_html = f"""
+      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:16px 20px;margin:16px 0;">
+        <p style="color:#166534;font-size:14px;font-weight:600;margin:0 0 8px;">📍 Current Location</p>
+        <p style="color:#15803d;font-size:13px;margin:0 0 10px;">
+          {latitude:.5f}, {longitude:.5f}
+        </p>
+        <a href="{maps_url}" style="display:inline-block;background:#16a34a;color:#fff;padding:10px 20px;border-radius:8px;text-decoration:none;font-weight:600;font-size:13px;">
+          Open in Google Maps →
+        </a>
+      </div>"""
+    else:
+        location_html = """
+      <div style="background:#fafafa;border:1px solid #e5e7eb;border-radius:10px;padding:12px 16px;margin:16px 0;">
+        <p style="color:#6b7280;font-size:13px;margin:0;">📍 Location unavailable — GPS may be off on the device.</p>
+      </div>"""
+
+    html = f"""
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="font-family:'Segoe UI',Arial,sans-serif;background:#f4f4f8;margin:0;padding:0;">
+  <div style="max-width:540px;margin:32px auto;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,0.07);">
+
+    <!-- Header -->
+    <div style="background:linear-gradient(135deg,#0D9488,#14B8A6);padding:28px 36px;">
+      <h1 style="color:#fff;font-size:22px;margin:0;font-weight:700;">🟣 Silver-Mate</h1>
+      <p style="color:rgba(255,255,255,0.85);margin:6px 0 0;font-size:14px;">Elder Care Companion</p>
+    </div>
+
+    <!-- Body -->
+    <div style="padding:28px 36px;">
+      <p style="color:#374151;font-size:15px;line-height:1.7;margin:0 0 16px;">
+        Dear <strong>{caregiver_name}</strong>,
+      </p>
+      <p style="color:#374151;font-size:15px;line-height:1.7;margin:0 0 20px;">
+        <strong>{elder_name}</strong> has tapped the help button on their Silver-Mate app.
+        They may need your attention — please check in with them when you can.
+      </p>
+
+      <!-- Info box -->
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px 20px;margin-bottom:8px;">
+        <table style="width:100%;border-collapse:collapse;">
+          <tr>
+            <td style="color:#6b7280;font-size:13px;padding:6px 0;width:100px;">Elder</td>
+            <td style="color:#111827;font-size:14px;font-weight:600;">{elder_name}</td>
+          </tr>
+          <tr>
+            <td style="color:#6b7280;font-size:13px;padding:6px 0;">Time</td>
+            <td style="color:#111827;font-size:14px;font-weight:600;">{timestamp}</td>
+          </tr>
+        </table>
+      </div>
+
+      {location_html}
+
+      <p style="color:#6b7280;font-size:13px;line-height:1.6;margin-top:20px;">
+        A quick call or visit will help reassure {elder_name}. If everything is fine,
+        no further action is needed.
+      </p>
+    </div>
+
+    <!-- Footer -->
+    <div style="background:#f8f8fc;padding:16px 36px;text-align:center;border-top:1px solid #eee;">
+      <p style="color:#aaa;font-size:12px;margin:0;">Silver-Mate · Elder Care Platform · Built with ❤️</p>
+    </div>
+  </div>
+</body>
+</html>
+"""
+    return _send(caregiver_email, subject, html)
+
+
+# ── 5. Missed Medicine Alert Email ─────────────────────────────────────────────
+def send_missed_medicine_alert_email(
+    caregiver_name: str,
+    caregiver_email: str,
+    elder_name: str,
+    missed_count: int,
+    date_str: str,
+) -> bool:
+    subject = f"⚠️ Medicine Alert — {elder_name} missed {missed_count} dose(s) today"
+    html = f"""
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="font-family:'Segoe UI',Arial,sans-serif;background:#f4f4f8;margin:0;padding:0;">
+  <div style="max-width:560px;margin:32px auto;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,0.08);">
+    <div style="background:linear-gradient(135deg,#d97706,#92400e);padding:28px 36px;text-align:center;">
+      <h1 style="color:#fff;font-size:26px;margin:0;">⚠️ Medicine Alert</h1>
+      <p style="color:rgba(255,255,255,0.85);margin:8px 0 0;font-size:14px;">Silver-Mate Health Monitoring</p>
+    </div>
+    <div style="padding:32px 36px;">
+      <p style="color:#444;font-size:15px;line-height:1.7;">Dear <strong>{caregiver_name}</strong>,</p>
+      <div style="background:#fffbeb;border:2px solid #fcd34d;border-radius:12px;padding:20px 24px;margin:20px 0;">
+        <p style="color:#92400e;font-size:17px;font-weight:700;margin:0 0 6px;">
+          {elder_name} missed <span style="color:#dc2626;">{missed_count} medicine dose(s)</span> today
+        </p>
+        <p style="color:#78350f;font-size:13px;margin:0;">Date: {date_str}</p>
+      </div>
+      <p style="color:#444;font-size:14px;line-height:1.7;">
+        Please check in with {elder_name} and ensure they take their remaining medicines on time.
+        Consistent medicine adherence is important for their health.
+      </p>
+    </div>
+    <div style="background:#f8f8fc;padding:16px 36px;text-align:center;border-top:1px solid #eee;">
+      <p style="color:#aaa;font-size:12px;margin:0;">Silver-Mate · Elder Care Platform · Built with ❤️</p>
+    </div>
+  </div>
+</body>
+</html>
+"""
+    return _send(caregiver_email, subject, html)

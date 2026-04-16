@@ -17,8 +17,8 @@ class Settings(BaseSettings):
         "http://localhost:5173",
         "http://127.0.0.1:3000",
         "http://10.0.2.2:3000",
-        "http://10.125.8.86:3000",
-        "http://10.125.8.86:8000",
+        "http://10.85.22.74:3000",
+        "http://10.85.22.74:8000",
     ]
 
     # ── AI API Keys ───────────────────────────────────────────────────────────
@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str  = ""
     EMAIL_FROM:    str  = "SilverMate <noreply@silvermate.app>"
     EMAIL_ENABLED: bool = False
+
+    # ── Resend (preferred for deployed servers) ───────────────────────────────
+    RESEND_API_KEY: str = ""   # https://resend.com — free 3000/month
 
     # ── Reports ───────────────────────────────────────────────────────────────
     REPORTS_DIR: str = "reports_pdf"

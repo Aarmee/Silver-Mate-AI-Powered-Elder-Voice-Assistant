@@ -15,14 +15,15 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 
 /**
- * AlarmReceiver — called by Android AlarmManager at exact scheduled time.
- * Works even when app is killed / phone is locked.
+ * AlarmReceiver — fires at exact scheduled time.
  *
- * What it does:
- *   1. Acquires wake lock (turns screen on)
- *   2. Plays alarm ringtone at max volume
- *   3. Shows a full-screen notification that launches MedicineCallActivity
- *   4. Also directly starts MedicineCallActivity (works when app is in background)
+ * Flow:
+ *   1. Wake screen + play ringtone (loops until stopped)
+ *   2. Launch MedicineCallActivity directly on lock screen
+ *   3. Show full-screen notification as backup (if direct launch blocked)
+ *   4. MedicineCallActivity: elder taps Accept → stores payload → opens Flutter
+ *   5. Flutter SplashScreen reads payload → opens ReminderCallScreen
+ *   6. Elder taps Yes/No → log saved → screen closes
  */
 class AlarmReceiver : BroadcastReceiver() {
 
@@ -32,13 +33,12 @@ class AlarmReceiver : BroadcastReceiver() {
         const val EXTRA_PAYLOAD = "sm_payload"
         const val NOTIF_ID      = 7001
 
-        // Kept alive for dismiss action
         var ringtone: android.media.Ringtone? = null
         var wakeLock: PowerManager.WakeLock?  = null
 
         fun stopRingtone() {
-            try { ringtone?.stop(); ringtone = null } catch (e: Exception) { }
-            try { wakeLock?.release(); wakeLock = null } catch (e: Exception) { }
+            try { ringtone?.stop(); ringtone = null } catch (_: Exception) {}
+            try { wakeLock?.release(); wakeLock = null } catch (_: Exception) {}
         }
     }
 
@@ -53,35 +53,32 @@ class AlarmReceiver : BroadcastReceiver() {
         // 1. Wake screen
         wakeScreen(context)
 
-        // 2. Play ringtone at max alarm volume
+        // 2. Play looping ringtone at max alarm volume
         playRingtone(context)
 
         // 3. Create notification channel
         createChannel(context)
 
-        // 4. Intent to open full-screen call UI
+        // 4. Intent to MedicineCallActivity (shows on lock screen without opening app)
         val callIntent = Intent(context, MedicineCallActivity::class.java).apply {
             putExtra(EXTRA_PAYLOAD, payload)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or
+                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                     Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+
+        val piFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         else PendingIntent.FLAG_UPDATE_CURRENT
 
-        val callPending = PendingIntent.getActivity(context, NOTIF_ID, callIntent, flags)
-
-        // Dismiss intent
+        val callPending   = PendingIntent.getActivity(context, NOTIF_ID, callIntent, piFlags)
         val dismissPending = PendingIntent.getBroadcast(
             context, NOTIF_ID + 1,
-            Intent(context, AlarmDismissReceiver::class.java),
-            flags)
+            Intent(context, AlarmDismissReceiver::class.java), piFlags)
 
-        // 5. Show full-screen notification
+        // 5. Full-screen notification — auto-shows MedicineCallActivity on lock screen
         val title = getTitle(lang)
-        val body  = if (elder.isNotEmpty()) getBody(lang, elder, medicine)
-                    else medicine
+        val body  = if (elder.isNotEmpty()) getBody(lang, elder, medicine) else medicine
 
         val notif = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
@@ -90,26 +87,23 @@ class AlarmReceiver : BroadcastReceiver() {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setFullScreenIntent(callPending, true)  // KEY: launches MedicineCallActivity on lock screen
+            .setFullScreenIntent(callPending, true)  // auto-launches on lock screen
             .setContentIntent(callPending)
-            .setOngoing(true)           // Can't be swiped away — elder must respond
+            .setOngoing(true)
             .setAutoCancel(false)
-            .addAction(0, "✅ Accept", callPending)
+            .addAction(0, "✅ Open", callPending)
             .addAction(0, "❌ Dismiss", dismissPending)
             .build()
 
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIF_ID, notif)
+        (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+            .notify(NOTIF_ID, notif)
 
-        // 6. Start activity directly — works when app is open/foreground
-        // When app is killed/background, Android 10+ blocks this — that's OK,
-        // the full-screen notification above handles the lock screen case
+        // 6. Also try direct launch (works when app is in foreground/background)
         try {
             context.startActivity(callIntent)
             Log.d(TAG, "✅ MedicineCallActivity started directly")
         } catch (e: Exception) {
-            Log.d(TAG, "Direct start blocked by Android (expected in background): ${e.message}")
-            // Full-screen notification will handle it — no action needed
+            Log.d(TAG, "Direct start blocked — fullScreenIntent handles it: ${e.message}")
         }
     }
 
@@ -124,11 +118,9 @@ class AlarmReceiver : BroadcastReceiver() {
                 PowerManager.ON_AFTER_RELEASE,
                 "SilverMate:AlarmWake"
             )
-            wakeLock?.acquire(120_000L) // 2 min max
+            wakeLock?.acquire(120_000L)
             Log.d(TAG, "✅ WakeLock acquired")
-        } catch (e: Exception) {
-            Log.e(TAG, "WakeLock failed: ${e.message}")
-        }
+        } catch (e: Exception) { Log.e(TAG, "WakeLock failed: ${e.message}") }
     }
 
     private fun playRingtone(context: Context) {
@@ -144,31 +136,29 @@ class AlarmReceiver : BroadcastReceiver() {
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build()
             }
-            // Set stream volume to max
             val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             am.setStreamVolume(AudioManager.STREAM_ALARM,
                 am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
             r.play()
             ringtone = r
             Log.d(TAG, "✅ Ringtone playing")
-        } catch (e: Exception) {
-            Log.e(TAG, "Ringtone failed: ${e.message}")
-        }
+        } catch (e: Exception) { Log.e(TAG, "Ringtone failed: ${e.message}") }
     }
 
     private fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.deleteNotificationChannel(CHANNEL_ID)
             val ch = NotificationChannel(CHANNEL_ID, "Medicine Alarms",
                 NotificationManager.IMPORTANCE_HIGH).apply {
                 description          = "Medicine reminder alarms"
                 setBypassDnd(true)
-                lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                 enableVibration(true)
                 enableLights(true)
-                setSound(null, null)  // Ringtone plays separately via RingtoneManager
+                setSound(null, null)
             }
-            (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
-                .createNotificationChannel(ch)
+            nm.createNotificationChannel(ch)
         }
     }
 
@@ -194,5 +184,5 @@ class AlarmReceiver : BroadcastReceiver() {
 
     private fun parseField(json: String, key: String): String? = try {
         org.json.JSONObject(json).optString(key).takeIf { it.isNotEmpty() }
-    } catch (e: Exception) { null }
+    } catch (_: Exception) { null }
 }

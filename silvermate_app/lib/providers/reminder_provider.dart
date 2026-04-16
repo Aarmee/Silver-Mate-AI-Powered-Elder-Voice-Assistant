@@ -21,6 +21,9 @@ class ReminderProvider extends ChangeNotifier {
     _loading = false; notifyListeners();
   }
 
+  // Alias — some screens call syncReminders(elderId: x) instead of sync(x)
+  Future<void> syncReminders({required int elderId}) => sync(elderId);
+
   Future<void> logTaken(int elderId, int reminderId) =>
     ApiService.logAdherence(elderId, reminderId, 'taken');
 

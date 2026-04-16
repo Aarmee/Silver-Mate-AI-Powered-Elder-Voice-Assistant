@@ -1,6 +1,7 @@
 package com.example.silvermate_app
 
 import android.app.AlarmManager
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -28,7 +29,6 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        // If alarm fired while app was already running, Flutter will pick it up via onResume
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -70,6 +70,57 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
 
+                    // Flutter → play system alarm ringtone (called by ReminderCallScreen)
+                    "playRingtone" -> {
+                        try {
+                            val am = getSystemService(android.content.Context.AUDIO_SERVICE)
+                                as android.media.AudioManager
+                            am.setStreamVolume(
+                                android.media.AudioManager.STREAM_ALARM,
+                                am.getStreamMaxVolume(android.media.AudioManager.STREAM_ALARM), 0)
+                            val uri = android.media.RingtoneManager.getDefaultUri(
+                                android.media.RingtoneManager.TYPE_ALARM)
+                                ?: android.media.RingtoneManager.getDefaultUri(
+                                    android.media.RingtoneManager.TYPE_RINGTONE)
+                            val r = android.media.RingtoneManager.getRingtone(this, uri)
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                                r.isLooping = true
+                            }
+                            r.play()
+                            AlarmReceiver.ringtone = r
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("RINGTONE_ERROR", e.message, null)
+                        }
+                    }
+
+                    // Flutter → play ringtone only if not already playing
+                    "playRingtoneIfNotPlaying" -> {
+                        try {
+                            val alreadyPlaying = AlarmReceiver.ringtone?.isPlaying == true
+                            if (!alreadyPlaying) {
+                                val am = getSystemService(android.content.Context.AUDIO_SERVICE)
+                                    as android.media.AudioManager
+                                am.setStreamVolume(
+                                    android.media.AudioManager.STREAM_ALARM,
+                                    am.getStreamMaxVolume(android.media.AudioManager.STREAM_ALARM), 0)
+                                val uri = android.media.RingtoneManager.getDefaultUri(
+                                    android.media.RingtoneManager.TYPE_ALARM)
+                                    ?: android.media.RingtoneManager.getDefaultUri(
+                                        android.media.RingtoneManager.TYPE_RINGTONE)
+                                val r = android.media.RingtoneManager.getRingtone(this, uri)
+                                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                                    r.isLooping = true
+                                }
+                                r.play()
+                                AlarmReceiver.ringtone = r
+                            }
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("RINGTONE_ERROR", e.message, null)
+                        }
+                    }
+
                     // Flutter → check if there's a pending alarm payload to handle
                     "getPendingAlarmPayload" -> {
                         val prefs   = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
@@ -86,6 +137,39 @@ class MainActivity : FlutterActivity() {
                     "requestAlarmPermissions" -> {
                         requestAlarmPermissions()
                         result.success(true)
+                    }
+
+                    // Flutter → cancel alarm notification (called when ReminderCallScreen opens)
+                    "cancelAlarmNotification" -> {
+                        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        nm.cancel(AlarmReceiver.NOTIF_ID)
+                        nm.cancel(AlarmForegroundService.NOTIF_ID)
+                        AlarmReceiver.stopRingtone()
+                        result.success(true)
+                    }
+
+                    // Flutter → open app notification settings (for lock screen + priority)
+                    "openNotificationSettings" -> {
+                        try {
+                            val intent = Intent().apply {
+                                action = Settings.ACTION_APP_NOTIFICATION_SETTINGS
+                                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            // Fallback to general app settings
+                            try {
+                                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                    data = Uri.parse("package:$packageName")
+                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                                })
+                                result.success(true)
+                            } catch (e2: Exception) {
+                                result.error("SETTINGS_ERROR", e2.message, null)
+                            }
+                        }
                     }
 
                     else -> result.notImplemented()
@@ -123,11 +207,11 @@ class MainActivity : FlutterActivity() {
                 } catch (e: Exception) {
                     Log.w(TAG, "Could not open exact alarm settings: ${e.message}")
                 }
-                return // Don't stack dialogs — user handles one at a time
+                return
             }
         }
 
-        // 2. Battery optimization — all Android versions
+        // 2. Battery optimization
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         if (!pm.isIgnoringBatteryOptimizations(packageName)) {
             Log.d(TAG, "Requesting battery optimization exemption")
@@ -138,6 +222,14 @@ class MainActivity : FlutterActivity() {
                 })
             } catch (e: Exception) {
                 Log.w(TAG, "Could not open battery settings: ${e.message}")
+            }
+        }
+
+        // 3. Notification permission — Android 13+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1001)
             }
         }
     }

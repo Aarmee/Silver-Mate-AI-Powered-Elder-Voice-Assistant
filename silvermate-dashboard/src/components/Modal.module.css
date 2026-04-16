@@ -1,5 +1,5 @@
-.backdrop{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.80);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:20px;animation:fadeIn .15s ease}
-.modal{background:var(--s1);border:1px solid var(--border-md);border-radius:var(--r-xl);width:100%;padding:30px;box-shadow:0 28px 80px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.04)}
-.title{font-size:20px;font-weight:900;margin-bottom:24px;letter-spacing:-.2px}
+.backdrop{position:fixed;inset:0;z-index:200;background:rgba(15,23,42,0.5);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:20px;animation:fadeIn .15s ease}
+.modal{background:var(--s0);border:1px solid var(--border);border-radius:var(--r-xl);width:100%;padding:30px;box-shadow:0 20px 60px rgba(20,184,166,0.12),0 4px 20px rgba(0,0,0,0.08)}
+.title{font-size:20px;font-weight:900;margin-bottom:24px;letter-spacing:-.2px;color:var(--t0)}
 .footer{display:flex;gap:10px;margin-top:24px}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}

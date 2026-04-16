@@ -18,20 +18,12 @@ export default function Sidebar() {
     <aside className={s.sidebar}>
       {/* Logo */}
       <div className={s.logo}>
-        <div className={s.logoIcon}>
-          <svg viewBox="0 0 24 24" fill="none" width="22" height="22">
-            <path d="M12 21.593c-5.63-5.539-11-10.297-11-14.402 0-3.791 3.068-5.191 5.281-5.191 1.312 0 4.151.501 5.719 4.457 1.59-3.968 4.464-4.447 5.726-4.447 2.54 0 5.274 1.621 5.274 5.181 0 4.069-5.136 8.625-11 14.402z"
-              fill="url(#hg)" />
-            <defs>
-              <linearGradient id="hg" x1="1" y1="2" x2="23" y2="22" gradientUnits="userSpaceOnUse">
-                <stop stopColor="#B57BFF"/><stop offset="1" stopColor="#E8A020"/>
-              </linearGradient>
-            </defs>
-          </svg>
-        </div>
-        <div>
-          <div className={s.logoName}>Silver-Mate</div>
-          <div className={s.logoSub}>Caregiver Dashboard</div>
+        <div className={s.logoGradient}>
+          <div className={s.logoIcon}>👴</div>
+          <div>
+            <div className={s.logoName}>Silver-Mate</div>
+            <div className={s.logoSub}>Caregiver Dashboard</div>
+          </div>
         </div>
       </div>
 

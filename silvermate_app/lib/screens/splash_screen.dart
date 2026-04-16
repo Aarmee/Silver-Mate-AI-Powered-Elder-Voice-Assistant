@@ -1,12 +1,14 @@
-import 'dart:math';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/auth_provider.dart';
 import '../models/elder.dart';
 import '../widgets/app_theme.dart';
 import 'login_screen.dart';
 import 'main_shell.dart';
+import 'reminder_call_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -16,53 +18,76 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with TickerProviderStateMixin {
-  late AnimationController _ring1;
-  late AnimationController _ring2;
-  late AnimationController _ring3;
-  late AnimationController _logo;
-  late AnimationController _text;
-  late AnimationController _bar;
+
+  late AnimationController _logoCtrl;
+  late AnimationController _textCtrl;
+  late AnimationController _barCtrl;
+  late AnimationController _taglineCtrl;
+
+  late Animation<double> _logoScale;
+  late Animation<double> _logoFade;
+  late Animation<double> _textFade;
+  late Animation<Offset> _textSlide;
+  late Animation<double> _taglineFade;
 
   @override
   void initState() {
     super.initState();
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
+      statusBarIconBrightness: Brightness.dark,
     ));
 
-    _ring1 = AnimationController(vsync: this,
-      duration: const Duration(milliseconds: 2200))..repeat();
-    _ring2 = AnimationController(vsync: this,
-      duration: const Duration(milliseconds: 3100))..repeat();
-    _ring3 = AnimationController(vsync: this,
-      duration: const Duration(milliseconds: 1800))..repeat();
-    _logo = AnimationController(vsync: this,
-      duration: const Duration(milliseconds: 900));
-    _text = AnimationController(vsync: this,
-      duration: const Duration(milliseconds: 700));
-    _bar  = AnimationController(vsync: this,
-      duration: const Duration(milliseconds: 2200));
+    _logoCtrl    = AnimationController(vsync: this, duration: const Duration(milliseconds: 800));
+    _textCtrl    = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
+    _barCtrl     = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
+    _taglineCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
 
-    Future.delayed(const Duration(milliseconds: 300), () {
-      _logo.forward();
-      Future.delayed(const Duration(milliseconds: 400), () => _text.forward());
-      Future.delayed(const Duration(milliseconds: 700), () => _bar.forward());
+    _logoScale   = CurvedAnimation(parent: _logoCtrl, curve: Curves.elasticOut);
+    _logoFade    = CurvedAnimation(parent: _logoCtrl, curve: Curves.easeIn);
+    _textFade    = CurvedAnimation(parent: _textCtrl, curve: Curves.easeOut);
+    _textSlide   = Tween<Offset>(begin: const Offset(0, 0.3), end: Offset.zero)
+        .animate(CurvedAnimation(parent: _textCtrl, curve: Curves.easeOutCubic));
+    _taglineFade = CurvedAnimation(parent: _taglineCtrl, curve: Curves.easeOut);
+
+    Future.delayed(const Duration(milliseconds: 200), () {
+      _logoCtrl.forward();
+      Future.delayed(const Duration(milliseconds: 500), () => _textCtrl.forward());
+      Future.delayed(const Duration(milliseconds: 800), () => _taglineCtrl.forward());
+      Future.delayed(const Duration(milliseconds: 600), () => _barCtrl.forward());
     });
 
     _init();
   }
 
   Future<void> _init() async {
-    await Future.delayed(const Duration(milliseconds: 2800));
+    final prefs = await SharedPreferences.getInstance();
+    final alarmPayload = prefs.getString('flutter.pending_alarm_payload');
+    if (alarmPayload != null && alarmPayload.isNotEmpty && mounted) {
+      await prefs.remove('flutter.pending_alarm_payload');
+      try {
+        final data       = jsonDecode(alarmPayload) as Map<String, dynamic>;
+        final reminderId = data['reminder_id']   as int?    ?? 0;
+        final elderId    = data['elder_id']       as int?    ?? 0;
+        final elderName  = data['elder_name']     as String? ?? '';
+        final lang       = data['elder_language'] as String? ?? 'hi';
+        final medicine   = data['medicine_name']  as String? ?? 'Medicine';
+        final time       = data['reminder_time']  as String? ?? '';
+        _go(ReminderCallScreen(
+          medicineName: medicine, elderName: elderName,
+          elderId: elderId, reminderId: reminderId, time: time, lang: lang,
+        ));
+        return;
+      } catch (_) {}
+    }
+
+    await Future.delayed(const Duration(milliseconds: 2600));
     if (!mounted) return;
     final auth = context.read<AuthProvider>();
     await auth.init();
     if (!mounted) return;
 
-    if (!auth.loggedIn) {
-      _go(const LoginScreen()); return;
-    }
+    if (!auth.loggedIn) { _go(const LoginScreen()); return; }
     final elder = Elder(
       id: auth.elderId!, name: auth.elderName ?? 'Elder',
       language: auth.elderLang ?? 'hi', isActive: true,
@@ -75,202 +100,151 @@ class _SplashScreenState extends State<SplashScreen>
       pageBuilder: (_, __, ___) => w,
       transitionsBuilder: (_, a, __, child) =>
         FadeTransition(opacity: a, child: child),
-      transitionDuration: const Duration(milliseconds: 500)));
+      transitionDuration: const Duration(milliseconds: 400)));
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-
     return Scaffold(
-      body: Container(
-        width: double.infinity, height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF0A0714), Color(0xFF130E28), Color(0xFF0D0B1A)],
-            stops: [0, 0.5, 1],
-            begin: Alignment.topCenter, end: Alignment.bottomCenter)),
-        child: Stack(alignment: Alignment.center, children: [
+      backgroundColor: Colors.white,
+      body: Stack(children: [
 
-          // ── Pulsing glow rings ─────────────────────────────────────────────
-          AnimatedBuilder(animation: _ring1, builder: (_, __) =>
-            _glowRing(size.width * 0.85,
-              AppColors.violet.withOpacity(0.06 * (1 - _ring1.value)),
-              _ring1.value)),
-          AnimatedBuilder(animation: _ring2, builder: (_, __) =>
-            _glowRing(size.width * 0.65,
-              AppColors.violetMd.withOpacity(0.09 * (1 - _ring2.value)),
-              _ring2.value)),
-          AnimatedBuilder(animation: _ring3, builder: (_, __) =>
-            _glowRing(size.width * 0.48,
-              AppColors.amber.withOpacity(0.07 * (1 - _ring3.value)),
-              _ring3.value)),
-
-          // ── Background glow blobs ─────────────────────────────────────────
-          Positioned(top: size.height * 0.18, left: size.width * 0.1,
-            child: _blob(180, AppColors.violet.withOpacity(0.18))),
-          Positioned(bottom: size.height * 0.2, right: size.width * 0.05,
-            child: _blob(140, AppColors.amber.withOpacity(0.10))),
-
-          // ── Main content ──────────────────────────────────────────────────
-          Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-
-            // Logo ring + icon
-            AnimatedBuilder(
-              animation: CurvedAnimation(parent: _logo,
-                curve: Curves.elasticOut),
-              builder: (_, __) {
-                final v = CurvedAnimation(parent: _logo,
-                  curve: Curves.elasticOut).value;
-                return Transform.scale(
-                  scale: v,
-                  child: Stack(alignment: Alignment.center, children: [
-                    // Outer glow
-                    Container(width: 140, height: 140,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [BoxShadow(
-                          color: AppColors.violet.withOpacity(0.55),
-                          blurRadius: 60, spreadRadius: 10)])),
-                    // Gradient ring
-                    Container(width: 124, height: 124,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          colors: [Color(0xFF9B4DCA), Color(0xFF5B1A9E)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight))),
-                    // Inner circle
-                    Container(width: 94, height: 94,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: AppColors.surface0,
-                        border: Border.all(
-                          color: Colors.white.withOpacity(0.08), width: 1))),
-                    // Icon
-                    const Icon(Icons.favorite_rounded,
-                      color: AppColors.violetLt, size: 46),
-                  ]),
-                );
-              },
+        // ── Soft teal blob top-right ──────────────────────────────────────
+        Positioned(top: -40, right: -40,
+          child: Container(
+            width: 200, height: 200,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.teal.withOpacity(0.08),
             ),
-            const SizedBox(height: 36),
+          )),
 
-            // App name
-            AnimatedBuilder(
-              animation: CurvedAnimation(parent: _text,
-                curve: Curves.easeOutCubic),
-              builder: (_, __) {
-                final v = CurvedAnimation(parent: _text,
-                  curve: Curves.easeOutCubic).value;
-                return Opacity(
-                  opacity: v,
-                  child: Transform.translate(
-                    offset: Offset(0, 20 * (1 - v)),
-                    child: Column(children: [
-                      const Text('Silver-Mate',
-                        style: TextStyle(
-                          color: AppColors.textHi,
-                          fontSize: 38,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.5,
-                          fontFamily: 'Nunito')),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: AppColors.amber.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(30),
-                          border: Border.all(
-                            color: AppColors.amber.withOpacity(0.35))),
-                        child: const Text('Your Caring Companion',
-                          style: TextStyle(
-                            color: AppColors.amberLt,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.5))),
-                    ]),
+        // ── Soft teal blob bottom-left ────────────────────────────────────
+        Positioned(bottom: 80, left: -60,
+          child: Container(
+            width: 160, height: 160,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.tealLight.withOpacity(0.12),
+            ),
+          )),
+
+        // ── Teal accent line at top ───────────────────────────────────────
+        Positioned(top: 0, left: 0, right: 0,
+          child: Container(
+            height: 4,
+            decoration: const BoxDecoration(gradient: AppGradients.teal),
+          )),
+
+        // ── Main content — full screen, centered ──────────────────────────
+        Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+
+              // Logo circle
+              ScaleTransition(
+                scale: _logoScale,
+                child: FadeTransition(
+                  opacity: _logoFade,
+                  child: Container(
+                    width: 120, height: 120,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: AppGradients.teal,
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.teal.withOpacity(0.3),
+                          blurRadius: 40, spreadRadius: 8),
+                      ],
+                    ),
+                    child: const Center(
+                      child: Text('👴', style: TextStyle(fontSize: 52)),
+                    ),
                   ),
-                );
-              },
-            ),
-            const SizedBox(height: 72),
+                ),
+              ),
 
-            // Loading bar
-            AnimatedBuilder(
-              animation: CurvedAnimation(parent: _bar,
-                curve: Curves.easeInOut),
-              builder: (_, __) {
-                final v = CurvedAnimation(parent: _bar,
-                  curve: Curves.easeInOut).value;
-                return Opacity(
-                  opacity: v,
-                  child: Column(children: [
+              const SizedBox(height: 32),
+
+              // App name
+              SlideTransition(
+                position: _textSlide,
+                child: FadeTransition(
+                  opacity: _textFade,
+                  child: const Text(
+                    'Silver-Mate',
+                    style: TextStyle(
+                      color: AppColors.textHi,
+                      fontSize: 40,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.5,
+                      fontFamily: 'Nunito',
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 10),
+
+              // Tagline
+              FadeTransition(
+                opacity: _taglineFade,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 40),
+                  child: Text(
+                    'Caring Companion for Your Loved Ones',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.tealDark,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 60),
+
+              // Loading indicator
+              AnimatedBuilder(
+                animation: _barCtrl,
+                builder: (_, __) => Opacity(
+                  opacity: _barCtrl.value,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
                     SizedBox(
-                      width: size.width * 0.55,
+                      width: 180,
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(10),
                         child: LinearProgressIndicator(
                           value: null,
-                          backgroundColor:
-                            AppColors.surface2.withOpacity(0.5),
-                          valueColor: const AlwaysStoppedAnimation(
-                            AppColors.violetMd),
-                          minHeight: 3))),
-                    const SizedBox(height: 16),
-                    const Text('Loading your profile…',
+                          backgroundColor: AppColors.tealXLight,
+                          valueColor: const AlwaysStoppedAnimation(AppColors.teal),
+                          minHeight: 3,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Loading your profile…',
                       style: TextStyle(
-                        color: AppColors.textMd,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600)),
+                        color: AppColors.textLo,
+                        fontSize: 13, fontWeight: FontWeight.w500),
+                    ),
                   ]),
-                );
-              },
-            ),
-          ]),
-
-          // ── Version tag ───────────────────────────────────────────────────
-          Positioned(bottom: 32,
-            child: AnimatedBuilder(
-              animation: _text,
-              builder: (_, __) => Opacity(
-                opacity: _text.value,
-                child: const Text('v2.0  ·  Elder Care Platform',
-                  style: TextStyle(
-                    color: AppColors.textLo,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.8))))),
-        ]),
-      ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ]),
     );
-  }
-
-  Widget _glowRing(double size, Color color, double progress) {
-    return Opacity(
-      opacity: (1 - progress).clamp(0.0, 1.0),
-      child: Container(
-        width: size * (0.5 + progress * 0.5),
-        height: size * (0.5 + progress * 0.5),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: color, width: 1.5))));
-  }
-
-  Widget _blob(double size, Color color) {
-    return Container(
-      width: size, height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: color,
-        boxShadow: [BoxShadow(
-          color: color, blurRadius: size * 0.8)]));
   }
 
   @override
   void dispose() {
-    _ring1.dispose(); _ring2.dispose(); _ring3.dispose();
-    _logo.dispose(); _text.dispose(); _bar.dispose();
+    _logoCtrl.dispose(); _textCtrl.dispose();
+    _barCtrl.dispose(); _taglineCtrl.dispose();
     super.dispose();
   }
 }
